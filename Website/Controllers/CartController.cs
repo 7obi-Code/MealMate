@@ -85,7 +85,7 @@ public class CartController : Controller
             {
                 FoodItemId = foodItem.FoodItemId,
                 RestaurantId = restaurantId,
-                Name = foodItem.Name,
+                Name = foodItem.Name, 
                 UnitPrice = currentPrice.Amount,
                 Quantity = quantity
             });

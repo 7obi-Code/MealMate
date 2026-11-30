@@ -251,11 +251,22 @@
             </strong>
         </div>
 
-        <button type="button"
-                class="checkout-button"
-                disabled="@(!cart.Any())">
-            Gå til bestilling →
-        </button>
+        @if (cart.Any())
+        {
+            <a asp-controller="Checkout"
+               asp-action="Index"
+               class="checkout-button">
+                Gå til bestilling →
+            </a>
+        }
+        else
+        {
+            <button type="button"
+                    class="checkout-button"
+                    disabled>
+                Gå til bestilling →
+            </button>
+        }
 
         <p class="checkout-note">
             Bestillingsfunktionen tilføjes senere.
@@ -665,6 +676,15 @@
         background: #36784a;
         color: white;
         font-weight: 700;
+        /* Nye properties */
+        display: block;
+        text-align: center;
+        text-decoration: none;
+    }
+
+    a.checkout-button:hover {
+        color: white;
+        background: #285e39;
     }
 
         .checkout-button:disabled {

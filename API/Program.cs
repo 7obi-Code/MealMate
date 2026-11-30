@@ -1,6 +1,8 @@
 
 using DataAccess.DAO;
 using DataAccess.Interfaces;
+using BusinessLogic.Interfaces;
+using BusinessLogic.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,7 +36,21 @@ builder.Services.AddScoped<IFRestaurantDao>(services =>
 builder.Services.AddScoped<IFCustomerDao>(
     _ => new CustomerDao(connectionString));
 
+// Register OrderDao.
+builder.Services.AddScoped<IFOrderDao>(provider =>
+    new OrderDao(
+        connectionString,
+        provider.GetRequiredService<IFCustomerDao>()));
+
+// Register OrderService and inject DAO dependencies.
+builder.Services.AddScoped<IFOrderService>(provider =>
+    new OrderService(
+        provider.GetRequiredService<IFOrderDao>(),
+        provider.GetRequiredService<IFCustomerDao>(),
+        provider.GetRequiredService<IFRestaurantDao>()));
+
 var app = builder.Build();
+
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

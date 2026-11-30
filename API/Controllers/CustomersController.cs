@@ -12,16 +12,7 @@ namespace API.Controllers
         private readonly IFCustomerDao _customerDao;
         public CustomersController(IFCustomerDao customerDao)
         {
-            _customerDao = customerDao; 
-        }
-
-        // Opretter en ny kunde
-        [HttpPost]
-        public IActionResult CreateCustomer([FromBody] Customer customer)
-        {
-            int customerId = _customerDao.CreateCustomer(customer);
-
-            return Ok(customerId);
+            _customerDao = customerDao;
         }
 
         // Henter en kunde ud fra ID
@@ -36,6 +27,21 @@ namespace API.Controllers
             }
 
             return Ok(customer);
+        }
+
+        // Henter et postnummer ud fra kundens indtastning
+        [HttpGet("postalcode/{postalCode}")]
+        public IActionResult GetPostalCodeByCode(string postalCode)
+        {
+            PostalCode? result =
+                _customerDao.GetPostalCodeByCode(postalCode);
+
+            if (result == null)
+            {
+                return NotFound();
+            }
+
+            return Ok(result);
         }
     }
 }

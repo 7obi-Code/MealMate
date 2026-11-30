@@ -1,15 +1,16 @@
-﻿
-BEGIN;
+﻿BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS mealmate_v1;
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."PostalCode" (
+-- PostalCode
+CREATE TABLE mealmate_v1."PostalCode" (
     "postalCodeId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "postalCode" VARCHAR(4) NOT NULL UNIQUE,
     "city" VARCHAR(100) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."AmusementPark" (
+-- AmusementPark
+CREATE TABLE mealmate_v1."AmusementPark" (
     "parkId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "name" VARCHAR(100) NOT NULL,
     "streetName" VARCHAR(150) NOT NULL,
@@ -20,19 +21,21 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."AmusementPark" (
         REFERENCES mealmate_v1."PostalCode"("postalCodeId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."Customer" (
+-- Customer
+CREATE TABLE mealmate_v1."Customer" (
     "customerId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "firstName" VARCHAR(100) NOT NULL,
     "lastName" VARCHAR(100) NOT NULL,
     "phoneNumber" VARCHAR(30) NOT NULL,
     "email" VARCHAR(254) NOT NULL,
-    "postalCode_fk" INTEGER NOT NULL,
+    "postalCode_fk" INTEGER,
 
     FOREIGN KEY ("postalCode_fk")
         REFERENCES mealmate_v1."PostalCode"("postalCodeId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."Restaurant" (
+-- Restaurant
+CREATE TABLE mealmate_v1."Restaurant" (
     "restaurantId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "parkId_fk" INTEGER NOT NULL,
     "name" VARCHAR(100) NOT NULL,
@@ -42,7 +45,8 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."Restaurant" (
         REFERENCES mealmate_v1."AmusementPark"("parkId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."OrderingPause" (
+-- OrderingPause
+CREATE TABLE mealmate_v1."OrderingPause" (
     "pauseId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "restaurantId_fk" INTEGER NOT NULL,
     "startTime" TIMESTAMPTZ NOT NULL,
@@ -55,9 +59,10 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."OrderingPause" (
     CHECK ("endTime" > "startTime")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."Menu" (
+-- Menu
+CREATE TABLE mealmate_v1."Menu" (
     "menuId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    "restaurantId_fk" INTEGER NOT NULL UNIQUE,
+    "restaurantId_fk" INTEGER NOT NULL,
     "name" VARCHAR(100) NOT NULL,
     "isActive" BOOLEAN NOT NULL DEFAULT TRUE,
 
@@ -65,7 +70,8 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."Menu" (
         REFERENCES mealmate_v1."Restaurant"("restaurantId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."FoodCategory" (
+-- FoodCategory
+CREATE TABLE mealmate_v1."FoodCategory" (
     "categoryId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "menuId_fk" INTEGER NOT NULL,
     "name" VARCHAR(100) NOT NULL,
@@ -74,7 +80,8 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."FoodCategory" (
         REFERENCES mealmate_v1."Menu"("menuId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."FoodItem" (
+-- FoodItem
+CREATE TABLE mealmate_v1."FoodItem" (
     "foodItemId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     "categoryId_fk" INTEGER NOT NULL,
     "name" VARCHAR(150) NOT NULL,
@@ -85,9 +92,40 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."FoodItem" (
         REFERENCES mealmate_v1."FoodCategory"("categoryId")
 );
 
-CREATE TABLE IF NOT EXISTS mealmate_v1."Price" (
+-- Ingredient
+CREATE TABLE mealmate_v1."Ingredient" (
+    "ingredientId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "name" VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- FoodItemIngredient
+CREATE TABLE mealmate_v1."FoodItemIngredient" (
+    "foodItemId_fk" INTEGER NOT NULL,
+    "ingredientId_fk" INTEGER NOT NULL,
+    "isDefault" BOOLEAN NOT NULL DEFAULT TRUE,
+    "extraPrice" NUMERIC(10,2) NOT NULL DEFAULT 0,
+
+    CONSTRAINT "PK_FoodItemIngredient"
+        PRIMARY KEY ("foodItemId_fk", "ingredientId_fk"),
+
+    CONSTRAINT "FK_FoodItemIngredient_FoodItem"
+        FOREIGN KEY ("foodItemId_fk")
+        REFERENCES mealmate_v1."FoodItem"("foodItemId")
+        ON DELETE CASCADE,
+
+    CONSTRAINT "FK_FoodItemIngredient_Ingredient"
+        FOREIGN KEY ("ingredientId_fk")
+        REFERENCES mealmate_v1."Ingredient"("ingredientId")
+        ON DELETE CASCADE,
+
+    CONSTRAINT "CK_FoodItemIngredient_ExtraPrice"
+        CHECK ("extraPrice" >= 0)
+);
+
+-- Price
+CREATE TABLE mealmate_v1."Price" (
     "priceId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    "foodItemId_fk" INTEGER NOT NULL UNIQUE,
+    "foodItemId_fk" INTEGER NOT NULL,
     "validFrom" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "amount" NUMERIC(10,2) NOT NULL,
 
@@ -95,6 +133,45 @@ CREATE TABLE IF NOT EXISTS mealmate_v1."Price" (
         REFERENCES mealmate_v1."FoodItem"("foodItemId"),
 
     CHECK ("amount" >= 0)
+);
+
+-- Order
+CREATE TABLE mealmate_v1."Order" (
+    "orderId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "customerId_fk" INTEGER,
+    "restaurantId_fk" INTEGER NOT NULL,
+    "orderType" VARCHAR(30) NOT NULL,
+    "orderStatus" VARCHAR(30) NOT NULL,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "requestedPickupTime" TIMESTAMPTZ,
+    "estimatedReadyTime" TIMESTAMPTZ,
+    "total" NUMERIC(10,2) NOT NULL,
+
+    FOREIGN KEY ("customerId_fk")
+        REFERENCES mealmate_v1."Customer"("customerId"),
+
+    FOREIGN KEY ("restaurantId_fk")
+        REFERENCES mealmate_v1."Restaurant"("restaurantId"),
+
+    CHECK ("total" >= 0)
+);
+
+-- OrderLine
+CREATE TABLE mealmate_v1."OrderLine" (
+    "orderLineId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "orderId_fk" INTEGER NOT NULL,
+    "foodItemId_fk" INTEGER NOT NULL,
+    "quantity" INTEGER NOT NULL,
+    "unitPrice" NUMERIC(10,2) NOT NULL,
+
+    FOREIGN KEY ("orderId_fk")
+        REFERENCES mealmate_v1."Order"("orderId"),
+
+    FOREIGN KEY ("foodItemId_fk")
+        REFERENCES mealmate_v1."FoodItem"("foodItemId"),
+
+    CHECK ("quantity" > 0),
+    CHECK ("unitPrice" >= 0)
 );
 
 COMMIT;

@@ -1,0 +1,32 @@
+﻿@model int
+
+@{
+    ViewData["Title"] = "Ordrebekræftelse";
+}
+
+<div class="container mt-5 text-center">
+
+    <div class="card shadow-sm p-5 mx-auto"
+         style="max-width: 600px;">
+
+        <h1 class="text-success mb-3">
+            Tak for din bestilling!
+        </h1>
+
+        <p>Din ordre er blevet registreret.</p>
+
+        <h5 class="mt-4">Dit ordrenummer</h5>
+
+        <h2 class="fw-bold mb-4">#@Model</h2>
+
+        <a asp-controller="Home"
+           asp-action="Index"
+           class="btn btn-primary">
+
+            Tilbage til forsiden
+
+        </a>
+
+    </div>
+
+</div>

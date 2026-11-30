@@ -1,4 +1,5 @@
 
+using APIClient;
 using LobbyLink.Website.OpenIDConnect;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,15 +12,26 @@ builder.Services.AddSession();
 OpenIDConnectUtils oidcConfig = new();
 oidcConfig.ConfigureBuild(builder);
 
-// Register RestaurantApiClient
-builder.Services.AddScoped<APIClient.RestaurantApiClient>(
-    _ => new APIClient.RestaurantApiClient(
-        builder.Configuration["ApiSettings:RestaurantUrl"]));
+// Registrer RestaurantApiClient
+builder.Services.AddScoped<RestaurantApiClient>(_ =>
+    new RestaurantApiClient(
+        builder.Configuration["ApiSettings:RestaurantUrl"]
+        ?? throw new InvalidOperationException(
+            "RestaurantUrl mangler i appsettings.json")));
 
-// Register CustomerApiClient
-builder.Services.AddScoped<APIClient.CustomerApiClient>(
-    _ => new APIClient.CustomerApiClient(
-        builder.Configuration["ApiSettings:CustomerUrl"]));
+// Registrer CustomerApiClient
+builder.Services.AddScoped<CustomerApiClient>(_ =>
+    new CustomerApiClient(
+        builder.Configuration["ApiSettings:CustomerUrl"]
+        ?? throw new InvalidOperationException(
+            "CustomerUrl mangler i appsettings.json")));
+
+// Register OrderApiClient.
+builder.Services.AddScoped<OrderApiClient>(_ =>
+    new OrderApiClient(
+        builder.Configuration["ApiSettings:OrderUrl"]
+        ?? throw new InvalidOperationException(
+            "OrderUrl mangler i konfigurationen.")));
 
 var app = builder.Build();
 

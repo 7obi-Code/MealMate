@@ -1,0 +1,450 @@
+﻿@model Website.Models.CheckoutViewModel
+
+@{
+    ViewData["Title"] = "Din bestilling";
+
+    var total = Model.CartItems.Sum(item => item.UnitPrice * item.Quantity);
+    var restaurantId = Model.CartItems.FirstOrDefault()?.RestaurantId;
+}
+
+<div class="home-background"></div>
+
+<main class="checkout-page">
+
+    @if (restaurantId.HasValue)
+    {
+        <a asp-controller="Restaurant"
+           asp-action="Index"
+           asp-route-id="@restaurantId"
+           asp-route-cartOpen="true"
+           class="checkout-back">
+            ← Tilbage til indkøbskurven
+        </a>
+    }
+
+    <div class="welcome-container">
+        <div class="welcome-box">
+            <h1>Din bestilling</h1>
+            <h2>Du er næsten klar til at nyde din mad!</h2>
+        </div>
+    </div>
+
+    <div class="checkout-grid">
+
+        <!-- Kundeoplysninger -->
+        <section class="checkout-card">
+
+            <h2>👤 Dine oplysninger</h2>
+
+            <p class="checkout-description">
+                Indtast dine oplysninger, så vi kan
+                kontakte dig vedrørende din bestilling.
+            </p>
+
+            <form asp-controller="Checkout"
+                  asp-action="Index"
+                  method="post">
+
+                @Html.AntiForgeryToken()
+
+                <div asp-validation-summary="All"
+                     class="text-danger mb-3"></div>
+                <div class="checkout-field">
+                    <label asp-for="FirstName">Fornavn</label>
+                    <input asp-for="FirstName"
+                           class="form-control"
+                           placeholder="Indtast fornavn" />
+                    <span asp-validation-for="FirstName"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="checkout-field">
+                    <label asp-for="LastName">Efternavn</label>
+                    <input asp-for="LastName"
+                           class="form-control"
+                           placeholder="Indtast efternavn" />
+                    <span asp-validation-for="LastName"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="checkout-field">
+                    <label asp-for="Email">E-mail</label>
+                    <input asp-for="Email"
+                           class="form-control"
+                           placeholder="navn@eksempel.dk" />
+                    <span asp-validation-for="Email"
+                          class="text-danger"></span>
+                </div>
+
+                
+                <div class="checkout-field">
+                    <label asp-for="PhoneNumber">Telefonnummer</label>
+
+                    <div class="phone-input-group">
+
+                        <select asp-for="CountryCode"
+                                class="form-select country-code">
+                            <option value="+45">🇩🇰 +45</option>
+                            <option value="+49">🇩🇪 +49</option>
+                            <option value="+46">🇸🇪 +46</option>
+                            <option value="+47">🇳🇴 +47</option>
+                            <option value="+44">🇬🇧 +44</option>
+                        </select>
+
+                        <input asp-for="PhoneNumber"
+                               type="tel"
+                               class="form-control"
+                               placeholder="Indtast telefonnummer" />
+
+                    </div>
+
+                    <span asp-validation-for="PhoneNumber"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="checkout-field">
+                    <label asp-for="PostalCode">Postnummer (valgfrit)</label>
+                    <input asp-for="PostalCode"
+                           class="form-control"
+                           placeholder="Indtast postnummer"
+                           maxlength="4"
+                           inputmode="numeric" />
+                    <span asp-validation-for="PostalCode"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="checkout-field">
+                    <label asp-for="PickupTime">
+                        Ønsket afhentningstid
+                    </label>
+                    <input asp-for="PickupTime"
+                           type="datetime-local"
+                           class="form-control"
+                           disabled />
+                </div>
+
+                <button type="submit" class="checkout-submit">
+                    Gennemfør bestilling →
+                </button>
+
+                <p class="checkout-note">
+                    Betaling tilføjes senere.
+                </p>
+
+            </form>
+        </section>
+
+        <!-- Bestillingsoversigt -->
+        <aside class="checkout-card">
+
+            <h2>🛒 Din indkøbskurv</h2>
+
+            @foreach (var item in Model.CartItems)
+            {
+                <div class="checkout-item">
+                    <div>
+                        <h3>@item.Name</h3>
+                        <span>
+                            @item.Quantity stk. ×
+                            @item.UnitPrice.ToString("0.00") kr.
+                        </span>
+                    </div>
+
+                    <strong>
+                        @((item.UnitPrice * item.Quantity).ToString("0.00")) kr.
+                    </strong>
+                </div>
+            }
+
+            <div class="checkout-total">
+                <span>I alt</span>
+                <strong>@total.ToString("0.00") kr.</strong>
+            </div>
+
+        </aside>
+
+    </div>
+</main>
+
+<style>
+    .home-background {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        background:
+            linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.25)),
+            url('/images/sommerland.png') center / cover no-repeat;
+    }
+
+    .checkout-page {
+        max-width: 1150px;
+        margin: 0 auto;
+        padding: 1.5rem 1.5rem 4rem;
+    }
+
+    .checkout-back {
+        display: inline-block;
+        margin-bottom: 1.5rem;
+        color: white;
+        font-weight: 600;
+        text-decoration: none;
+        text-shadow: 1px 1px 3px rgba(0,0,0,.5);
+    }
+
+    .welcome-container {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 2rem;
+    }
+
+    .welcome-box {
+        padding: 1.2rem 2rem;
+        background: rgba(20,35,25,.65);
+        border: 2px solid rgba(255,255,255,.8);
+        border-radius: 24px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.3);
+        backdrop-filter: blur(6px);
+        color: white;
+        text-align: center;
+    }
+
+    .welcome-box h1 {
+        color: white;
+        font-size: 2.2rem;
+        font-weight: 800;
+    }
+
+    .welcome-box h2 {
+        color: white;
+        font-size: 1.3rem;
+    }
+
+    .checkout-grid {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .checkout-card {
+        background: white;
+        border: 1px solid #e7ebe7;
+        border-radius: 18px;
+        padding: 2rem;
+        box-shadow: 0 5px 18px rgba(24,48,30,.12);
+    }
+
+    .checkout-card h2 {
+        color: #24382a;
+        font-size: 1.4rem;
+        font-weight: 800;
+        margin-bottom: .75rem;
+    }
+
+    .checkout-description {
+        color: #68736b;
+        margin-bottom: 1.75rem;
+    }
+
+    .checkout-field {
+        margin-bottom: 1.3rem;
+    }
+
+    .checkout-field label {
+        display: block;
+        color: #24382a;
+        font-weight: 700;
+        margin-bottom: .5rem;
+    }
+
+    .checkout-field .form-control,
+    .checkout-field .form-select {
+        border: 1px solid #d8ded8;
+        border-radius: 10px;
+        padding: .8rem 1rem;
+    }
+
+    .checkout-field .form-control:focus {
+        border-color: #36784a;
+        box-shadow: 0 0 0 .2rem rgba(54,120,74,.15);
+    }
+
+    .checkout-submit {
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        padding: 1rem;
+        background: #36784a;
+        color: white;
+        font-weight: 700;
+    }
+
+    .checkout-submit:disabled {
+        background: #aab8ac;
+        cursor: not-allowed;
+    }
+
+    .checkout-note {
+        margin-top: .75rem;
+        text-align: center;
+        color: #68736b;
+        font-size: .8rem;
+    }
+
+    .checkout-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 0;
+        border-bottom: 1px solid #e7ebe7;
+    }
+
+    .checkout-item h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #24382a;
+    }
+
+    .checkout-item span {
+        color: #68736b;
+        font-size: .85rem;
+    }
+
+    .checkout-total {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 2px solid #e7ebe7;
+        color: #24382a;
+        font-size: 1.2rem;
+        font-weight: 700;
+    }
+
+    @@media (max-width: 768px) {
+        .checkout-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .checkout-page {
+            padding: 1rem;
+        }
+
+        .checkout-card {
+            padding: 1.5rem;
+        }
+    }
+
+    /* Telefonnummer og landekode */
+    .phone-input-group {
+        display: flex;
+        gap: 0.75rem;
+        align-items: stretch;
+    }
+
+        .phone-input-group .country-code {
+            width: 120px;
+            flex-shrink: 0;
+        }
+
+        .phone-input-group .form-control {
+            flex: 1;
+            min-width: 0;
+        }
+</style>
+
+<script>
+    // Find postnummerfeltet og fejlmeddelelsen
+    const postalCodeInput = document.getElementById("PostalCode");
+    const postalCodeError = document.querySelector(
+        '[data-valmsg-for="PostalCode"]'
+    );
+
+    // URL til vores ValidatePostalCode-metode
+    const postalCodeUrl = '@Url.Action("ValidatePostalCode", "Checkout")';
+
+    // Bruges til at annullere tidligere opslag
+    let postalCodeRequest;
+
+    // Vis en fejlmeddelelse med rød tekst
+    function showPostalCodeError(message) {
+        postalCodeError.textContent = message;
+        postalCodeError.classList.remove("field-validation-valid");
+        postalCodeError.classList.add("field-validation-error");
+    }
+
+    // Fjern fejlmeddelelsen
+    function clearPostalCodeError() {
+        postalCodeError.textContent = "";
+        postalCodeError.classList.remove("field-validation-error");
+        postalCodeError.classList.add("field-validation-valid");
+    }
+
+    // Kør når kunden ændrer postnummeret
+    postalCodeInput.addEventListener("input", async function () {
+        const postalCode = postalCodeInput.value.trim();
+
+        // Annuller tidligere API-request
+        if (postalCodeRequest) {
+            postalCodeRequest.abort();
+        }
+
+        postalCodeRequest = new AbortController();
+
+        // Tomt felt er tilladt
+        if (postalCode === "") {
+            clearPostalCodeError();
+            return;
+        }
+
+        // Kontroller at postnummeret består af 4 cifre
+        if (!/^[0-9]{4}$/.test(postalCode)) {
+            showPostalCodeError(
+                "Postnummeret skal bestå af 4 cifre."
+            );
+            return;
+        }
+
+        // Formatet er korrekt, så fjern gammel fejl
+        clearPostalCodeError();
+
+        try {
+            // Spørg vores CheckoutController om postnummeret findes
+            const response = await fetch(
+                `${postalCodeUrl}?postalCode=${encodeURIComponent(postalCode)}`,
+                { signal: postalCodeRequest.signal }
+            );
+
+            if (!response.ok) {
+                throw new Error("Postnummeropslaget mislykkedes.");
+            }
+
+            const result = await response.json();
+
+            // Ignorer svar, hvis kunden har ændret feltet
+            if (postalCodeInput.value.trim() !== postalCode) {
+                return;
+            }
+
+            if (!result.valid) {
+                showPostalCodeError(result.message);
+            } else {
+                clearPostalCodeError();
+            }
+        }
+        catch (error) {
+            // Et annulleret request er ikke en fejl
+            if (error.name === "AbortError") {
+                return;
+            }
+
+            showPostalCodeError(
+                "Postnummeret kunne ikke kontrolleres. Prøv igen."
+            );
+        }
+    });
+</script>
+
+

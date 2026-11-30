@@ -1,0 +1,17 @@
+﻿BEGIN;
+
+DROP TABLE IF EXISTS mealmate_v1."OrderLine";
+DROP TABLE IF EXISTS mealmate_v1."Order";
+DROP TABLE IF EXISTS mealmate_v1."Price";
+DROP TABLE IF EXISTS mealmate_v1."FoodItemIngredient";
+DROP TABLE IF EXISTS mealmate_v1."Ingredient";
+DROP TABLE IF EXISTS mealmate_v1."FoodItem";
+DROP TABLE IF EXISTS mealmate_v1."FoodCategory";
+DROP TABLE IF EXISTS mealmate_v1."Menu";
+DROP TABLE IF EXISTS mealmate_v1."OrderingPause";
+DROP TABLE IF EXISTS mealmate_v1."Restaurant";
+DROP TABLE IF EXISTS mealmate_v1."Customer";
+DROP TABLE IF EXISTS mealmate_v1."AmusementPark";
+DROP TABLE IF EXISTS mealmate_v1."PostalCode";
+
+COMMIT;

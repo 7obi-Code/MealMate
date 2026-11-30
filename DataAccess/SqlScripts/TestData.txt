@@ -1,10 +1,17 @@
-﻿
-BEGIN;
+﻿BEGIN;
 
+-- PostalCode
 INSERT INTO mealmate_v1."PostalCode"
     ("postalCode", "city")
-VALUES ('9000', 'Aalborg');
+VALUES
+    ('9000', 'Aalborg'),
+    ('9200', 'Aalborg SV'),
+    ('9210', 'Aalborg SØ'),
+    ('9400', 'Nørresundby'),
+    ('9330', 'Dronninglund');
 
+
+-- AmusementPark
 INSERT INTO mealmate_v1."AmusementPark"
     ("name", "streetName", "streetNumber", "postalCode_fk")
 SELECT
@@ -15,6 +22,8 @@ SELECT
 FROM mealmate_v1."PostalCode"
 WHERE "postalCode" = '9000';
 
+
+-- Restaurant: Burger House
 INSERT INTO mealmate_v1."Restaurant"
     ("parkId_fk", "name", "isAcceptingOrders")
 SELECT
@@ -24,6 +33,19 @@ SELECT
 FROM mealmate_v1."AmusementPark"
 WHERE "name" = 'Adventure Park';
 
+
+-- Restaurant: Pizza Palace
+INSERT INTO mealmate_v1."Restaurant"
+    ("parkId_fk", "name", "isAcceptingOrders")
+SELECT
+    "parkId",
+    'Pizza Palace',
+    TRUE
+FROM mealmate_v1."AmusementPark"
+WHERE "name" = 'Adventure Park';
+
+
+-- Menu: Burger House
 INSERT INTO mealmate_v1."Menu"
     ("restaurantId_fk", "name", "isActive")
 SELECT
@@ -33,6 +55,19 @@ SELECT
 FROM mealmate_v1."Restaurant"
 WHERE "name" = 'Burger House';
 
+
+-- Menu: Pizza Palace
+INSERT INTO mealmate_v1."Menu"
+    ("restaurantId_fk", "name", "isActive")
+SELECT
+    "restaurantId",
+    'Pizza Menu',
+    TRUE
+FROM mealmate_v1."Restaurant"
+WHERE "name" = 'Pizza Palace';
+
+
+-- FoodCategory: Burger House
 INSERT INTO mealmate_v1."FoodCategory"
     ("menuId_fk", "name")
 SELECT
@@ -41,6 +76,34 @@ SELECT
 FROM mealmate_v1."Menu"
 WHERE "name" = 'Main Menu';
 
+INSERT INTO mealmate_v1."FoodCategory"
+    ("menuId_fk", "name")
+SELECT
+    "menuId",
+    'Sides'
+FROM mealmate_v1."Menu"
+WHERE "name" = 'Main Menu';
+
+INSERT INTO mealmate_v1."FoodCategory"
+    ("menuId_fk", "name")
+SELECT
+    "menuId",
+    'Drinks'
+FROM mealmate_v1."Menu"
+WHERE "name" = 'Main Menu';
+
+
+-- FoodCategory: Pizza Palace
+INSERT INTO mealmate_v1."FoodCategory"
+    ("menuId_fk", "name")
+SELECT
+    "menuId",
+    'Pizzas'
+FROM mealmate_v1."Menu"
+WHERE "name" = 'Pizza Menu';
+
+
+-- FoodItem: Cheeseburger
 INSERT INTO mealmate_v1."FoodItem"
     ("categoryId_fk", "name", "description", "isAvailable")
 SELECT
@@ -51,12 +114,132 @@ SELECT
 FROM mealmate_v1."FoodCategory"
 WHERE "name" = 'Burgers';
 
+
+-- FoodItem: Bacon Burger
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'Bacon Burger',
+    'Beef patty, bacon, cheese and burger bun',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Burgers';
+
+
+-- FoodItem: French Fries
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'French Fries',
+    'Crispy french fries with salt',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Sides';
+
+
+-- FoodItem: Coca-Cola
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'Coca-Cola',
+    '500 ml Coca-Cola',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Drinks';
+
+
+-- FoodItem: Margherita
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'Margherita',
+    'Tomato sauce and mozzarella',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Pizzas';
+
+
+-- FoodItem: Pepperoni
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'Pepperoni',
+    'Tomato sauce, mozzarella and pepperoni',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Pizzas';
+
+
+-- FoodItem: Hawaii
+INSERT INTO mealmate_v1."FoodItem"
+    ("categoryId_fk", "name", "description", "isAvailable")
+SELECT
+    "categoryId",
+    'Hawaii',
+    'Tomato sauce, mozzarella, ham and pineapple',
+    TRUE
+FROM mealmate_v1."FoodCategory"
+WHERE "name" = 'Pizzas';
+
+
+-- Price: Cheeseburger
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
-SELECT
-    "foodItemId",
-    79.00
+SELECT "foodItemId", 79.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Cheeseburger';
+
+
+-- Price: Bacon Burger
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 89.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'Bacon Burger';
+
+
+-- Price: French Fries
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 29.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'French Fries';
+
+
+-- Price: Coca-Cola
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 25.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'Coca-Cola';
+
+
+-- Price: Margherita
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 75.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'Margherita';
+
+
+-- Price: Pepperoni
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 85.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'Pepperoni';
+
+
+-- Price: Hawaii
+INSERT INTO mealmate_v1."Price"
+    ("foodItemId_fk", "amount")
+SELECT "foodItemId", 85.00
+FROM mealmate_v1."FoodItem"
+WHERE "name" = 'Hawaii';
 
 COMMIT;

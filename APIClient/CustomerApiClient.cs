@@ -10,23 +10,6 @@ namespace APIClient
     {
         private readonly RestClient _client = new RestClient(restUrl);
 
-        // Sender en POST-request til API'et for at oprette en kunde
-        public int? CreateCustomer(Customer customer)
-        {
-            var request = new RestRequest("", Method.Post);
-
-            // Sender Customer-objektet som JSON i request body
-            request.AddJsonBody(customer);
-
-            var response = _client.Execute<int>(request);
-
-            if (response.IsSuccessful)
-            {
-                return response.Data;
-            }
-
-            return null;
-        }
 
         // Sender en GET-request til API'et for at hente en kunde
         public Customer? GetCustomerById(int customerId)
@@ -42,6 +25,30 @@ namespace APIClient
 
             return null;
         }
+
+        public PostalCode? GetPostalCodeByCode(string postalCode)
+        {
+            var request = new RestRequest(
+                $"postalcode/{postalCode}", Method.Get);
+
+            var response = _client.Execute<PostalCode>(request);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            if (!response.IsSuccessful)
+            {
+                throw new Exception(
+                    "Der opstod en fejl ved opslag af postnummer.");
+            }
+
+            return response.Data
+                ?? throw new Exception(
+                    "API'et returnerede ikke et postnummer.");
+        }
+
     }
 }
     

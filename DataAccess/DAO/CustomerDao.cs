@@ -5,21 +5,25 @@ using DataAccess.Interfaces;
 using DataAccess.Model;
 using Dapper;
 using System.Linq;
+using System.Data;
 
 namespace DataAccess.DAO
 {
     public class CustomerDao(string connectionString)
      : BaseDao(connectionString), IFCustomerDao
     {
-        public int CreateCustomer(Customer customer) 
+        public int CreateCustomer(
+     Customer customer,
+     IDbConnection connection,
+     IDbTransaction transaction)
         {
-            using var connection = CreateConnection();
-
             string sql = @"
         INSERT INTO mealmate_v1.""Customer""
-            (""firstName"", ""lastName"", ""email"", ""phoneNumber"", ""postalCode_fk"")
+            (""firstName"", ""lastName"", ""email"",
+             ""phoneNumber"", ""postalCode_fk"")
         VALUES
-            (@FirstName, @LastName, @Email, @PhoneNumber, @PostalCodeId)
+            (@FirstName, @LastName, @Email,
+             @PhoneNumber, @PostalCodeId)
         RETURNING ""customerId"";";
 
             return connection.QuerySingle<int>(sql, new
@@ -29,7 +33,7 @@ namespace DataAccess.DAO
                 customer.Email,
                 customer.PhoneNumber,
                 PostalCodeId = customer.PostalCode?.PostalCodeId
-            });
+            }, transaction);
         }
         public Customer? GetCustomerById(int customerId)
         {
@@ -46,7 +50,7 @@ namespace DataAccess.DAO
             p.""postalCode"" AS Code,
             p.""city"" AS City 
         FROM mealmate_v1.""Customer"" c
-        JOIN mealmate_v1.""PostalCode"" p
+        LEFT JOIN mealmate_v1.""PostalCode"" p
             ON c.""postalCode_fk"" = p.""postalCodeId""
         WHERE c.""customerId"" = @CustomerId;";
 
@@ -61,5 +65,23 @@ namespace DataAccess.DAO
                 splitOn: "PostalCodeId"
             ).SingleOrDefault();
         }
+
+        public PostalCode? GetPostalCodeByCode(string postalCode)
+        {
+            using var connection = CreateConnection();
+
+            const string sql = """
+        SELECT
+            "postalCodeId" AS PostalCodeId,
+            "postalCode" AS Code,
+            "city" AS City
+        FROM mealmate_v1."PostalCode"
+        WHERE "postalCode" = @postalCode;
+        """;
+
+            return connection.QuerySingleOrDefault<PostalCode>(
+                sql, new { postalCode });
+        }
+
     }
 }
