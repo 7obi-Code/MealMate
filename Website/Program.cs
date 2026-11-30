@@ -39,6 +39,12 @@ builder.Services.AddScoped<FoodCategoryApiClient>(_ =>
         builder.Configuration["ApiSettings:FoodCategoryUrl"]!
     ));
 
+// Register OrderApiClient
+builder.Services.AddScoped<OrderApiClient>(_ =>
+    new OrderApiClient(
+        builder.Configuration["ApiSettings:OrderUrl"]!
+    ));
+
 var app = builder.Build();
 
 // Configure for OpenID

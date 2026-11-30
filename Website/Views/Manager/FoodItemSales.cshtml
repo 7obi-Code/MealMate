@@ -1,0 +1,90 @@
+﻿@model List<DataAccess.DTOs.FoodItemSalesDto>
+
+@{
+    ViewData["Title"] = "Food Item Sales";
+}
+
+<div class="manager-page">
+    <a asp-controller="Manager" asp-action="Index">
+        ← Back to Dashboard
+    </a>
+
+    <h1>Food Item Sales</h1>
+    <p>Overview of food items sold today.</p>
+
+    <div class="sales-panel">
+        <h2>Today's Sales</h2>
+
+        @if (Model.Any())
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th>Food Item</th>
+                        <th>Quantity Sold</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.FoodItemName</td>
+                            <td>@item.QuantitySold</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="sales-total">
+                Total items sold: @Model.Sum(x => x.QuantitySold)
+            </div>
+        }
+        else
+        {
+            <p>No food items have been sold today.</p>
+        }
+    </div>
+</div>
+
+<style>
+    .manager-page {
+        max-width: 1000px;
+        margin: 40px auto;
+        padding: 20px;
+    }
+
+    .manager-page > a {
+        color: #555;
+        text-decoration: none;
+    }
+
+    .sales-panel {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 10px;
+        padding: 25px;
+        margin-top: 25px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+    }
+
+    th, td {
+        padding: 14px;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+    }
+
+    th {
+        background: #f5f5f5;
+    }
+
+    .sales-total {
+        margin-top: 20px;
+        text-align: right;
+        font-weight: bold;
+    }
+</style>

@@ -40,6 +40,10 @@ builder.Services.AddScoped<IFRestaurantDao>(services =>
 builder.Services.AddScoped<IFCustomerDao>(
     _ => new CustomerDao(connectionString));
 
+// Register OrderDao
+builder.Services.AddScoped<IFOrderDao>(
+    _ => new OrderDao(connectionString));
+
 // Register FoodCategoryDao.
 builder.Services.AddScoped<IFFoodCategoryDao>(
     _ => new FoodCategoryDao(connectionString));

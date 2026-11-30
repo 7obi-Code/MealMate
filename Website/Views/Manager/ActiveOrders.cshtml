@@ -1,0 +1,117 @@
+﻿@model List<DataAccess.DTOs.ActiveOrderDto>
+
+@{
+    ViewData["Title"] = "Active Orders";
+}
+
+<div class="container mt-4">
+    <a asp-controller="Manager" asp-action="Index"
+       class="btn btn-outline-secondary mb-3">
+        ← Back to Dashboard
+    </a>
+
+    <h2>Active Orders</h2>
+    <p>All currently active orders for your restaurant.</p>
+
+    @if (Model.Any())
+    {
+        <div class="orders-grid">
+            @foreach (var order in Model)
+            {
+                <div class="order-card">
+                    <div class="order-header">
+                        <h4>Order #@order.OrderId</h4>
+                        <span class="order-status">
+                            @order.OrderStatus
+                        </span>
+                    </div>
+
+                    <div class="order-times">
+                        <p>
+                            <strong>Requested pickup:</strong>
+                            @(order.RequestedPickupTime?.ToString("dd/MM/yyyy HH:mm") ?? "Not specified")
+                        </p>
+
+                        <p>
+                            <strong>Estimated ready:</strong>
+                            @(order.EstimatedReadyTime?.ToString("dd/MM/yyyy HH:mm") ?? "Not specified")
+                        </p>
+                    </div>
+
+                    <hr />
+
+                    <h5>Items</h5>
+
+                    @if (order.OrderLines.Any())
+                    {
+                        <ul>
+                            @foreach (var line in order.OrderLines)
+                            {
+                                <li>
+                                    @line.Quantity × @line.FoodItemName
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p>No items in this order.</p>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info mt-4">
+            There are currently no active orders.
+        </div>
+    }
+</div>
+
+<style>
+    .orders-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+    }
+
+    .order-card {
+        border: 2px solid #dce8dc;
+        border-radius: 14px;
+        padding: 1.5rem;
+        background: white;
+    }
+
+    .order-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 1rem;
+    }
+
+        .order-header h4 {
+            margin: 0;
+        }
+
+    .order-status {
+        background: #f0f6ed;
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+
+    .order-times p {
+        margin-bottom: 8px;
+    }
+
+    .order-card ul {
+        padding-left: 20px;
+    }
+
+    .order-card li {
+        margin-bottom: 6px;
+    }
+</style>

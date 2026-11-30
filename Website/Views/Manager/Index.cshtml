@@ -66,6 +66,38 @@
                 </div>
             </div>
 
+            <div class="management-section">
+                <div class="management-section-header">
+                    <h5>Active Orders</h5>
+                </div>
+
+                <div class="management-content">
+                    <p>View current orders, their pickup times, items and statuses.</p>
+
+                    <a asp-controller="Manager"
+                       asp-action="ActiveOrders"
+                       class="btn btn-success">
+                        View Active Orders
+                    </a>
+                </div>
+            </div>
+
+            <div class="management-section">
+                <div class="management-section-header">
+                    <h5>Food Item Sales</h5>
+                </div>
+
+                <div class="management-content">
+                    <p>View how many of each food item have been sold today.</p>
+
+                    <a asp-controller="Manager"
+                       asp-action="FoodItemSales"
+                       class="btn btn-success">
+                        View Sales
+                    </a>
+                </div>
+            </div>
+
             <!-- Online Ordering -->
             <div class="management-section">
                 <div class="management-section-header">

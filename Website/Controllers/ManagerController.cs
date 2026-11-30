@@ -12,15 +12,17 @@ namespace Website.Controllers;
 [Route("Manager")]
 public class ManagerController : Controller
 {
+    private readonly OrderApiClient _orderApiClient;
     private readonly RestaurantApiClient _restaurantApiClient;
     private readonly FoodItemApiClient _foodItemApiClient;
     private readonly FoodCategoryApiClient _foodCategoryApiClient;
 
-    public ManagerController (RestaurantApiClient restaurantApiClient, FoodItemApiClient foodItemApiClient, FoodCategoryApiClient foodCategoryApiClient)
+    public ManagerController (RestaurantApiClient restaurantApiClient, FoodItemApiClient foodItemApiClient, FoodCategoryApiClient foodCategoryApiClient, OrderApiClient orderApiClient)
     {
         _restaurantApiClient = restaurantApiClient;
         _foodItemApiClient = foodItemApiClient;
         _foodCategoryApiClient = foodCategoryApiClient;
+        _orderApiClient = orderApiClient;
     }
 
     [AllowAnonymous]
@@ -85,6 +87,19 @@ public class ManagerController : Controller
         }
 
         return View(restaurant);
+    }
+
+    [HttpGet("FoodItemSales")]
+    public IActionResult FoodItemSales()
+    {
+        var restaurantId = HttpContext.Session.GetInt32("RestaurantId");
+
+        if (restaurantId == null)
+            return RedirectToAction(nameof(SelectRestaurant));
+
+        var sales = _orderApiClient.GetFoodItemSales(restaurantId.Value);
+
+        return View(sales);
     }
 
     [HttpPost("ToggleOnlineSales")]
@@ -314,11 +329,24 @@ public class ManagerController : Controller
         return RedirectToAction(nameof(Categories));
     }
 
+    //Manager Funktion
+    [HttpGet("ActiveOrders")]
+    public IActionResult ActiveOrders()
+    {
+        var restaurantId = HttpContext.Session.GetInt32("RestaurantId");
+
+        if (restaurantId == null)
+            return RedirectToAction(nameof(SelectRestaurant));
+
+        var orders = _orderApiClient.GetActiveOrders(restaurantId.Value);
+
+        return View(orders);
+    }
+
+    //Manager funktion
     [HttpPost("Categories/Edit/{categoryId}")]
     [ValidateAntiForgeryToken]
-    public IActionResult EditCategory(
-    int categoryId,
-    CreateFoodCategoryRequest request)
+    public IActionResult EditCategory(int categoryId, CreateFoodCategoryRequest request)
     {
         var restaurantId = HttpContext.Session.GetInt32("RestaurantId");
 
