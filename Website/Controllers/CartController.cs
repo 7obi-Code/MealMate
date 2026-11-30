@@ -9,6 +9,11 @@ namespace Website.Controllers;
 public class CartController : Controller
 {
     private const string CartSessionKey = "MealMateCart";
+<<<<<<< Updated upstream
+=======
+    private const string PickupTimesSessionKey = "MealMatePickupTimes";
+    private const string SelectedPickupTimeSessionKey = "MealMateSelectedPickupTime";
+>>>>>>> Stashed changes
 
     private readonly RestaurantApiClient _restaurantApiClient;
 
@@ -145,13 +150,29 @@ public class CartController : Controller
                 BasePrice = currentPrice.Amount,
                 Quantity = quantity,
                 SelectedIngredients = selectedIngredients,
-                RemovedIngredients = removedIngredients
+                RemovedIngredients = removedIngredients,
+                PreparationMinutes = foodItem.PreparationMinutes
             });
         }
 
         // Gem kurven i session.
         HttpContext.Session.SetObject(CartSessionKey, cart);
 
+<<<<<<< Updated upstream
+=======
+        // Beregn nye afhentningstidspunkter.
+        var pickupTimes = CalculateAvailablePickupTimes(
+            cart,
+            restaurantId);
+
+        HttpContext.Session.SetObject(
+            PickupTimesSessionKey,
+            pickupTimes);
+
+        // Kunden skal vælge igen, når kurven ændres.
+        HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
+
+>>>>>>> Stashed changes
         return RedirectToAction(
             "Index",
             "Restaurant",
@@ -171,8 +192,135 @@ public class CartController : Controller
 
         HttpContext.Session.SetObject(CartSessionKey, cart);
 
+<<<<<<< Updated upstream
         return RedirectToAction(
             "Index",
             "Restaurant",
+=======
+        // Opdater ventetiden efter fjernelse.
+        var pickupTimes = CalculateAvailablePickupTimes(
+            cart,
+            restaurantId);
+
+        HttpContext.Session.SetObject(
+            PickupTimesSessionKey,
+            pickupTimes);
+
+        HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
+
+        return RedirectToAction(
+            "Index",
+            "Restaurant",
+            new { id = restaurantId, cartOpen = true });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult SelectPickupTime(
+    long pickupTimeTicks,
+    int restaurantId)
+    {
+        var availableTimes = HttpContext.Session
+            .GetObject<List<DateTime>>(PickupTimesSessionKey) ?? new();
+
+        // Sammenlign tidspunktet via ticks.
+        var selectedTime = availableTimes.FirstOrDefault(
+            time => time.Ticks == pickupTimeTicks);
+
+        if (selectedTime == default)
+        {
+            TempData["CartWarning"] =
+                "Det valgte afhentningstidspunkt er ikke længere tilgængeligt.";
+
+            return RedirectToAction(
+                "Index",
+                "Restaurant",
+                new { id = restaurantId, cartOpen = true });
+        }
+
+        HttpContext.Session.SetObject(
+            SelectedPickupTimeSessionKey,
+            selectedTime);
+
+        return RedirectToAction(
+            "Index",
+            "Restaurant",
+            new { id = restaurantId, cartOpen = true });
+    }
+
+    // Beregner ventetid med en midlertidig teststation.
+    private List<DateTime> CalculateAvailablePickupTimes(
+    List<CartItem> cart,
+    int restaurantId)
+    {
+        if (!cart.Any())
+            return new List<DateTime>();
+
+        var restaurant =
+            _restaurantApiClient.GetRestaurantMenuById(restaurantId);
+
+        if (restaurant == null)
+            return new List<DateTime>();
+
+        var foodItems = restaurant.Menus
+            .Where(menu => menu.IsActive)
+            .SelectMany(menu => menu.Categories)
+            .SelectMany(category => category.FoodItems)
+            .ToList();
+
+        var order = new Order
+        {
+            CreatedAt = DateTime.Now,
+            OrderStatus = "Cart",
+            OrderType = "Pickup"
+        };
+
+        foreach (var cartItem in cart)
+        {
+            var foodItem = foodItems.FirstOrDefault(
+                item => item.FoodItemId == cartItem.FoodItemId);
+
+            if (foodItem == null)
+                continue;
+
+            order.OrderLines.Add(new OrderLine
+            {
+                Order = order,
+                FoodItemId = foodItem.FoodItemId,
+                FoodItem = foodItem,
+                Quantity = cartItem.Quantity,
+                UnitPrice = cartItem.UnitPrice,
+                SubTotal = cartItem.SubTotal
+            });
+        }
+
+        if (!order.OrderLines.Any())
+            return new List<DateTime>();
+
+        // Midlertidig teststation.
+        var station = new KitchenStation
+        {
+            Name = "Testkøkken",
+            CapacityPerInterval = 3,
+            IntervalMinutes = 10
+        };
+
+        // Opret 48 intervaller svarende til 8 timer.
+        station.CapacitySlots = Enumerable.Range(0, 48)
+            .Select(i => new StationCapacitySlot
+            {
+                SlotId = i + 1,
+                StartTime = order.CreatedAt.AddMinutes(
+                    i * station.IntervalMinutes),
+                ReservedQuantity = 0
+            })
+            .ToList();
+
+        return _pickupTimeService.CalculateAvailablePickupTimes(
+            order,
+            station,
+            windowHours: 8,
+            intervalMinutes: 10);
+>>>>>>> Stashed changes
     }
 }
