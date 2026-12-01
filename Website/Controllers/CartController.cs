@@ -12,6 +12,8 @@ public class CartController : Controller
 {
     private const string CartSessionKey = "MealMateCart";
     private const string WaitSessionKey = "MealMateEstimatedWaitMinutes";
+    private const string PickupTimesSessionKey = "MealMatePickupTimes";
+    private const string SelectedPickupTimeSessionKey = "MealMateSelectedPickupTime";
 
     private readonly RestaurantApiClient _restaurantApiClient;
     private readonly IFPickupTimeService _pickupTimeService;
@@ -144,21 +146,14 @@ public class CartController : Controller
                 BasePrice = currentPrice.Amount,
                 Quantity = quantity,
                 SelectedIngredients = selectedIngredients,
-                RemovedIngredients = removedIngredients
+                RemovedIngredients = removedIngredients,
+                PreparationMinutes = foodItem.PreparationMinutes
             });
         }
 
-        // Gem kurven.
         HttpContext.Session.SetObject(CartSessionKey, cart);
 
-        // Beregn og gem forventet ventetid.
-        int waitMinutes = CalculateEstimatedWaitMinutes(
-            cart,
-            restaurantId);
-
-        HttpContext.Session.SetInt32(
-            WaitSessionKey,
-            waitMinutes);
+        UpdateCartTimes(cart, restaurantId);
 
         return RedirectToAction(
             "Index",
@@ -179,7 +174,62 @@ public class CartController : Controller
 
         HttpContext.Session.SetObject(CartSessionKey, cart);
 
-        // Opdater ventetiden efter fjernelse.
+        UpdateCartTimes(cart, restaurantId);
+
+        return RedirectToAction(
+            "Index",
+            "Restaurant",
+            new { id = restaurantId, cartOpen = true });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult SelectPickupTime(long pickupTimeTicks, int restaurantId)
+    {
+        var availableTimes = HttpContext.Session
+            .GetObject<List<DateTime>>(PickupTimesSessionKey) ?? new();
+
+        var selectedTime = availableTimes
+            .FirstOrDefault(time => time.Ticks == pickupTimeTicks);
+
+        if (selectedTime == default)
+        {
+            TempData["CartWarning"] =
+                "Det valgte afhentningstidspunkt er ikke længere tilgængeligt.";
+
+            return RedirectToAction(
+                "Index",
+                "Restaurant",
+                new { id = restaurantId, cartOpen = true });
+        }
+
+        HttpContext.Session.SetObject(
+            SelectedPickupTimeSessionKey,
+            selectedTime);
+
+        return RedirectToAction(
+            "Index",
+            "Restaurant",
+            new { id = restaurantId, cartOpen = true });
+    }
+
+    private void UpdateCartTimes(
+        List<CartItem> cart,
+        int restaurantId)
+    {
+        if (!cart.Any())
+        {
+            HttpContext.Session.SetInt32(WaitSessionKey, 0);
+
+            HttpContext.Session.SetObject(
+                PickupTimesSessionKey,
+                new List<DateTime>());
+
+            HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
+
+            return;
+        }
+
         int waitMinutes = CalculateEstimatedWaitMinutes(
             cart,
             restaurantId);
@@ -188,13 +238,19 @@ public class CartController : Controller
             WaitSessionKey,
             waitMinutes);
 
-        return RedirectToAction(
-            "Index",
-            "Restaurant",
-            new { id = restaurantId, cartOpen = true });
+        var pickupTimes = CalculateAvailablePickupTimes(
+            cart,
+            restaurantId);
+
+        HttpContext.Session.SetObject(
+            PickupTimesSessionKey,
+            pickupTimes);
+
+        // Et tidligere valgt tidspunkt skal vælges igen,
+        // hvis kurvens indhold ændres.
+        HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
     }
 
-    // Beregner ventetid med en midlertidig teststation.
     private int CalculateEstimatedWaitMinutes(
         List<CartItem> cart,
         int restaurantId)
@@ -214,6 +270,59 @@ public class CartController : Controller
             .SelectMany(category => category.FoodItems)
             .ToList();
 
+        var order = CreateOrder(cart, foodItems);
+
+        if (!order.OrderLines.Any())
+            return 0;
+
+        var station = CreateTestStation(order.CreatedAt);
+
+        var readyTime = _pickupTimeService
+            .CalculateEstimatedReadyTime(order, station);
+
+        return Math.Max(
+            0,
+            (int)Math.Ceiling(
+                (readyTime - DateTime.Now).TotalMinutes));
+    }
+
+    private List<DateTime> CalculateAvailablePickupTimes(
+        List<CartItem> cart,
+        int restaurantId)
+    {
+        if (!cart.Any())
+            return new List<DateTime>();
+
+        var restaurant =
+            _restaurantApiClient.GetRestaurantMenuById(restaurantId);
+
+        if (restaurant == null)
+            return new List<DateTime>();
+
+        var foodItems = restaurant.Menus
+            .Where(menu => menu.IsActive)
+            .SelectMany(menu => menu.Categories)
+            .SelectMany(category => category.FoodItems)
+            .ToList();
+
+        var order = CreateOrder(cart, foodItems);
+
+        if (!order.OrderLines.Any())
+            return new List<DateTime>();
+
+        var station = CreateTestStation(order.CreatedAt);
+
+        return _pickupTimeService.CalculateAvailablePickupTimes(
+            order,
+            station,
+            windowHours: 8,
+            intervalMinutes: 10);
+    }
+
+    private Order CreateOrder(
+        List<CartItem> cart,
+        List<FoodItem> foodItems)
+    {
         var order = new Order
         {
             CreatedAt = DateTime.Now,
@@ -240,10 +349,11 @@ public class CartController : Controller
             });
         }
 
-        if (!order.OrderLines.Any())
-            return 0;
+        return order;
+    }
 
-        // Midlertidig teststation.
+    private KitchenStation CreateTestStation(DateTime startTime)
+    {
         var station = new KitchenStation
         {
             Name = "Testkøkken",
@@ -251,23 +361,16 @@ public class CartController : Controller
             IntervalMinutes = 10
         };
 
-        // Opret 12 ledige tidsintervaller.
-        station.CapacitySlots = Enumerable.Range(0, 12)
+        station.CapacitySlots = Enumerable.Range(0, 48)
             .Select(i => new StationCapacitySlot
             {
                 SlotId = i + 1,
-                StartTime = order.CreatedAt.AddMinutes(
+                StartTime = startTime.AddMinutes(
                     i * station.IntervalMinutes),
                 ReservedQuantity = 0
             })
             .ToList();
 
-        var readyTime = _pickupTimeService
-            .CalculateEstimatedReadyTime(order, station);
-
-        return Math.Max(
-            0,
-            (int)Math.Ceiling(
-                (readyTime - DateTime.Now).TotalMinutes));
+        return station;
     }
 }

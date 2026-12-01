@@ -29,9 +29,6 @@
 
     var cartCount = cart.Sum(item => item.Quantity);
     var cartTotal = cart.Sum(item => item.SubTotal);
-<<<<<<< Updated upstream
-    var cartOpen = Context.Request.Query["cartOpen"] == "true";
-=======
     var cartOpen = bool.TryParse(Context.Request.Query["cartOpen"],out var isCartOpen) && isCartOpen;
     var estimatedWaitMinutes = Context.Session.GetInt32("MealMateEstimatedWaitMinutes") ?? 0;
     var pickupTimes = Context.Session
@@ -39,7 +36,6 @@
 
     var selectedPickupTime = Context.Session
         .GetObject<DateTime?>("MealMateSelectedPickupTime");
->>>>>>> Stashed changes
 }
 
 <div class="home-background"></div>
@@ -434,10 +430,6 @@
         </div>
     }
     <div class="cart-footer">
-<<<<<<< Updated upstream
-=======
-
->>>>>>> Stashed changes
         <div class="cart-total">
             <span>Total</span>
             <strong id="cartTotal">
