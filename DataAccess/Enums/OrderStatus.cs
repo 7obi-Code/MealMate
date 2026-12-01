@@ -1,11 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace DataAccess.Enums
+﻿namespace DataAccess.Enums
 {
     public enum OrderStatus
     {
+        Cart = 0,
         Pending = 1,
         Confirmed = 2,
         Preparing = 3,
