@@ -29,8 +29,17 @@
 
     var cartCount = cart.Sum(item => item.Quantity);
     var cartTotal = cart.Sum(item => item.SubTotal);
+<<<<<<< Updated upstream
     var cartOpen = Context.Request.Query["cartOpen"] == "true";
+=======
+    var cartOpen = bool.TryParse(Context.Request.Query["cartOpen"],out var isCartOpen) && isCartOpen;
     var estimatedWaitMinutes = Context.Session.GetInt32("MealMateEstimatedWaitMinutes") ?? 0;
+    var pickupTimes = Context.Session
+    .GetObject<List<DateTime>>("MealMatePickupTimes") ?? new();
+
+    var selectedPickupTime = Context.Session
+        .GetObject<DateTime?>("MealMateSelectedPickupTime");
+>>>>>>> Stashed changes
 }
 
 <div class="home-background"></div>
@@ -372,16 +381,63 @@
                 </div>
             }
         }
-    </div>
 
+    </div>
+    @if (cart.Any())
+    {
+        <div class="pickup-time-section">
+            <h4>Vælg afhentningstidspunkt</h4>
+
+            @if (pickupTimes.Any())
+            {
+                <p>Vi anbefaler det tidligst mulige tidspunkt:</p>
+
+                <div class="pickup-time-grid">
+                    @for (int i = 0; i < pickupTimes.Count; i++)
+                    {
+                        var time = pickupTimes[i];
+                        var isSelected = selectedPickupTime.HasValue &&
+                                         selectedPickupTime.Value == time;
+
+                        <form asp-controller="Cart"
+                              asp-action="SelectPickupTime"
+                              method="post">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden"
+                                   name="restaurantId"
+                                   value="@cart.First().RestaurantId" />
+
+                            <input type="hidden"
+                                   name="pickupTimeTicks"
+                                   value="@time.Ticks" />
+
+                            <button type="submit"
+                                    class="pickup-time-option @(isSelected ? "selected" : "") @(i == 0 ? "recommended" : "")">
+
+                                @time.ToString("HH:mm")
+
+                                @if (i == 0)
+                                {
+                                    <small>Anbefalet</small>
+                                }
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+            else
+            {
+                <p>Der kunne ikke beregnes afhentningstidspunkter.</p>
+            }
+        </div>
+    }
     <div class="cart-footer">
-        @if (cart.Any() && estimatedWaitMinutes > 0)
-        {
-            <div class="cart-ingredients">
-                <strong>⏱ Forventet ventetid:</strong>
-                <span>Ca. @estimatedWaitMinutes minutter</span>
-            </div>
-        }
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
         <div class="cart-total">
             <span>Total</span>
             <strong id="cartTotal">
@@ -389,26 +445,17 @@
             </strong>
         </div>
 
-<button type="button"
-        class="checkout-button"
-        disabled="@(!cart.Any() || restaurant == null || !restaurant.IsAcceptingOrders)">
-    Gå til bestilling →
-</button>
+        <button type="button"
+                class="checkout-button"
+                disabled="@(!cart.Any() || !selectedPickupTime.HasValue)">
+            Gå til bestilling →
+        </button>
 
-@if (restaurant != null && !restaurant.IsAcceptingOrders)
-{
-    <p class="checkout-note">
-        Online bestilling er midlertidigt lukket.
-    </p>
-}
-else
-{
-    <p class="checkout-note">
-        Bestillingsfunktionen tilføjes senere.
-    </p>
-}
+        <p class="checkout-note">
+            Bestillingsfunktionen tilføjes senere.
+        </p>
+
     </div>
-
 </aside>
 
 <style>

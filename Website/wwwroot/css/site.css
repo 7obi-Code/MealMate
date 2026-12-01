@@ -251,3 +251,144 @@ body {
         transform: scale(0.95);
     }
 }
+.pickup-time-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 15px 0;
+}
+
+.pickup-time-option {
+    width: 100%;
+    padding: 10px 5px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+    .pickup-time-option small {
+        display: block;
+        font-size: 10px;
+        margin-top: 3px;
+    }
+
+    .pickup-time-option.recommended {
+        border-color: #198754;
+    }
+
+    .pickup-time-option.selected {
+        background: #198754;
+        color: white;
+        border-color: #198754;
+    }
+
+/* =====================================
+   CART PANEL - FAST HEADER OG FOOTER
+   ===================================== */
+
+/* Selve kurven */
+.cart-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* Header bliver stående */
+.cart-header {
+    flex: 0 0 auto;
+}
+
+/* Varerne skal ikke have deres egen scrollbar */
+.cart-items {
+    flex: 0 0 auto;
+    overflow: visible;
+    min-height: 0;
+}
+
+/* Kun afhentningstiderne skal kunne scrolles */
+.pickup-time-section {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 0 1.5rem 1rem;
+    scrollbar-width: thin;
+}
+
+/* Tidsvælgerens grid */
+.pickup-time-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 15px 0;
+}
+
+    .pickup-time-grid form {
+        min-width: 0;
+    }
+
+/* Tidspunkterne */
+.pickup-time-option {
+    width: 100%;
+    min-height: 55px;
+    padding: 10px 5px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+    .pickup-time-option small {
+        display: block;
+        font-size: 10px;
+        margin-top: 3px;
+    }
+
+    .pickup-time-option.recommended {
+        border-color: #198754;
+    }
+
+    .pickup-time-option.selected {
+        background: #198754;
+        color: white;
+        border-color: #198754;
+    }
+
+/* Footer med total og bestil-knap */
+.cart-footer {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 1rem 1.5rem;
+    background: white;
+    border-top: 1px solid #e5e2dc;
+    z-index: 5;
+}
+
+    /* Bestil-knappen */
+    .cart-footer .checkout-button {
+        width: 100%;
+        flex-shrink: 0;
+    }
+
+/* Mobiltilpasning */
+@media (max-width: 767px) {
+    .cart-panel {
+        height: 100dvh;
+    }
+
+    .pickup-time-section {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .cart-footer {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+}

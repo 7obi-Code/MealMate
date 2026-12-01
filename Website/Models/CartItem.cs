@@ -12,4 +12,5 @@ public class CartItem
     public decimal UnitPrice =>
         BasePrice + SelectedIngredients.Sum(i => i.ExtraPrice);
     public decimal SubTotal => UnitPrice * Quantity;
+    public int PreparationMinutes { get; set; }
 }
