@@ -12,6 +12,7 @@ namespace Website.Controllers
     public class CheckoutController : Controller
     {
         private const string CartSessionKey = "MealMateCart";
+        private const string SelectedPickupTimeSessionKey = "MealMateSelectedPickupTime";
 
         private readonly CustomerApiClient _customerApiClient;
         private readonly OrderApiClient _orderApiClient;
@@ -27,20 +28,22 @@ namespace Website.Controllers
         [HttpGet]
         public IActionResult Index()
         {
-            // Hent indkøbskurven fra Session
             var cart = HttpContext.Session
                 .GetObject<List<CartItem>>(CartSessionKey) ?? new();
 
-            // Send kunden tilbage, hvis kurven er tom
             if (cart.Count == 0)
             {
                 return RedirectToAction("Index", "Home");
             }
 
-            // Opret ViewModel med varerne fra kurven
+            // Hent det valgte afhentningstidspunkt fra sessionen.
+            var selectedPickupTime = HttpContext.Session
+                .GetObject<DateTime?>(SelectedPickupTimeSessionKey);
+
             var model = new CheckoutViewModel
             {
-                CartItems = cart
+                CartItems = cart,
+                PickupTime = selectedPickupTime
             };
 
             return View(model);
@@ -53,6 +56,17 @@ namespace Website.Controllers
             // Hent indkøbskurven fra Session
             var cart = HttpContext.Session
                 .GetObject<List<CartItem>>(CartSessionKey) ?? new();
+            var selectedPickupTime = HttpContext.Session.GetObject<DateTime?>(SelectedPickupTimeSessionKey);
+
+            // Brug altid tidspunktet fra sessionen – ikke en værdi sendt fra browseren.
+            model.PickupTime = selectedPickupTime;
+
+            if (model.PickupTime == null)
+            {
+                ModelState.AddModelError(
+                    nameof(model.PickupTime),
+                    "Du skal vælge et afhentningstidspunkt.");
+            }
 
             // Kunden må ikke fortsætte med en tom kurv
             if (cart.Count == 0)
@@ -179,6 +193,7 @@ namespace Website.Controllers
 
                 // Tøm først indkøbskurven, når ordren er oprettet
                 HttpContext.Session.Remove(CartSessionKey);
+                HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
 
                 // Send kunden videre til ordrebekræftelsen
                 return RedirectToAction(

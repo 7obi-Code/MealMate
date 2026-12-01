@@ -113,14 +113,18 @@
                           class="text-danger"></span>
                 </div>
 
-                <div class="checkout-field">
-                    <label asp-for="PickupTime">
+                <div class="mb-4">
+                    <label asp-for="PickupTime" class="form-label">
                         Ønsket afhentningstid
                     </label>
+
                     <input asp-for="PickupTime"
                            type="datetime-local"
                            class="form-control"
-                           disabled />
+                           readonly />
+
+                    <span asp-validation-for="PickupTime"
+                          class="text-danger"></span>
                 </div>
 
                 <button type="submit" class="checkout-submit">
