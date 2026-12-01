@@ -1,7 +1,10 @@
-﻿using Contracts.Requests;
+
+using Contracts.Requests;
 using Contracts.Responses;
+using DataAccess.DTOs;
 using RestSharp;
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Text.Json;
 
@@ -51,6 +54,34 @@ namespace APIClient
 
             // Return the response containing OrderId.
             return response.Data;
+        }
+
+        public List<FoodItemSalesDto> GetFoodItemSales(int restaurantId)
+        {
+            var request = new RestRequest(
+                $"{restaurantId}/FoodItemSales",
+                Method.Get);
+
+            var response = _client.Execute<List<FoodItemSalesDto>>(request);
+
+            if (response.IsSuccessful && response.Data != null)
+                return response.Data;
+
+            return new List<FoodItemSalesDto>();
+        }
+
+        public List<ActiveOrderDto> GetActiveOrders(int restaurantId)
+        {
+            var request = new RestRequest(
+                $"{restaurantId}/Active",
+                Method.Get);
+
+            var response = _client.Execute<List<ActiveOrderDto>>(request);
+
+            if (response.IsSuccessful && response.Data != null)
+                return response.Data;
+
+            return new List<ActiveOrderDto>();
         }
     }
 }

@@ -1,78 +1,132 @@
-﻿
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using BusinessLogic.Interfaces;
+
 using DataAccess.Model;
+using BusinessLogic.Interfaces;
 
 namespace BusinessLogic.Services
 {
-    // Handles the business logic for calculating pickup times
-    // and assigning food items to available kitchen time slots.
     public class PickupTimeService : IFPickupTimeService
     {
-        // Calculates when an order is expected to be ready.
-        public DateTime CalculateEstimatedReadyTime(Order order)
+        public DateTime CalculateEstimatedReadyTime(Order order, KitchenStation station)
         {
-            // TODO: Calculate the estimated pickup time based on
-            // kitchen station capacity and available time slots.
-            throw new NotImplementedException();
+            if (order == null)
+                throw new ArgumentNullException(nameof(order));
+
+            if (station == null)
+                throw new ArgumentNullException(nameof(station));
+
+            if (order.OrderLines == null || !order.OrderLines.Any())
+                throw new InvalidOperationException("Ordren indeholder ingen ordrelinjer.");
+
+            int totalQuantity = order.OrderLines.Sum(line => line.Quantity);
+
+            int longestPreparationTime = order.OrderLines
+                .Max(line => line.FoodItem.PreparationMinutes);
+
+            var assignment = CalculateSlotAssignment(
+                station,
+                totalQuantity,
+                order.CreatedAt);
+
+            if (!assignment.Any())
+                throw new InvalidOperationException("Der er ingen ledig kapacitet.");
+
+            DateTime lastAssignedSlot = assignment.Keys.Max();
+
+            DateTime capacityReadyTime =
+                lastAssignedSlot.AddMinutes(station.IntervalMinutes);
+
+            DateTime preparationReadyTime =
+                order.CreatedAt.AddMinutes(longestPreparationTime);
+
+            return capacityReadyTime > preparationReadyTime
+                ? capacityReadyTime
+                : preparationReadyTime;
         }
 
-        // Calculates how many food items can be assigned
-        // to a specific kitchen station time slot.
         public int CalculateQuantityToAssign(
             KitchenStation station,
             StationCapacitySlot slot,
             int requestedQuantity)
         {
-            // Get the remaining capacity in the current time slot.
             int availableCapacity = slot.GetAvailableCapacity(station);
 
-            // Return the smallest value to ensure that we do not
-            // assign more items than requested or available.
             return Math.Min(requestedQuantity, availableCapacity);
         }
 
-        // Calculates how food items can be assigned
-        // across the available time slots of a kitchen station.
         public Dictionary<DateTime, int> CalculateSlotAssignment(
             KitchenStation station,
-            int requestedQuantity)
+            int requestedQuantity,
+            DateTime? earliestStartTime = null)
         {
-            // Stores the quantity of food items assigned to each time slot.
             var assignment = new Dictionary<DateTime, int>();
 
-            // Tracks how many food items still need to be assigned.
             int remainingQuantity = requestedQuantity;
 
-            // Process the time slots in chronological order.
-            foreach (var slot in station.CapacitySlots.OrderBy(s => s.StartTime))
+            var availableSlots = station.CapacitySlots
+                .Where(capacitySlot =>
+                    !earliestStartTime.HasValue ||
+                    capacitySlot.StartTime >= earliestStartTime.Value)
+                .OrderBy(capacitySlot => capacitySlot.StartTime);
+
+            foreach (var capacitySlot in availableSlots)
             {
-                // Stop when all requested food items have been assigned.
                 if (remainingQuantity <= 0)
                     break;
 
-                // Calculate how many items can be assigned to this slot.
                 int quantityToAssign = CalculateQuantityToAssign(
                     station,
-                    slot,
-                    remainingQuantity
-                );
+                    capacitySlot,
+                    remainingQuantity);
 
-                // Skip this slot if no capacity is available.
-                if (quantityToAssign == 0)
+                if (quantityToAssign <= 0)
                     continue;
 
-                // Store the quantity assigned to this time slot.
-                assignment[slot.StartTime] = quantityToAssign;
+                assignment[capacitySlot.StartTime] = quantityToAssign;
 
-                // Subtract the assigned quantity from the remaining items.
                 remainingQuantity -= quantityToAssign;
             }
 
-            // Return the calculated assignment across existing time slots.
+            if (remainingQuantity > 0)
+            {
+                throw new InvalidOperationException(
+                    "Der er ikke nok ledig kapacitet til ordren.");
+            }
+
             return assignment;
+        }
+
+        public List<DateTime> CalculateAvailablePickupTimes(
+            Order order,
+            KitchenStation station,
+            int windowHours = 8,
+            int intervalMinutes = 10)
+        {
+            DateTime earliestReadyTime =
+                CalculateEstimatedReadyTime(order, station);
+
+            int minutesToRoundUp =
+                intervalMinutes - (earliestReadyTime.Minute % intervalMinutes);
+
+            if (minutesToRoundUp == intervalMinutes)
+                minutesToRoundUp = 0;
+
+            DateTime firstPickupTime = earliestReadyTime
+                .AddMinutes(minutesToRoundUp)
+                .AddSeconds(-earliestReadyTime.Second)
+                .AddMilliseconds(-earliestReadyTime.Millisecond);
+
+            var pickupTimes = new List<DateTime>();
+
+            DateTime endTime = firstPickupTime.AddHours(windowHours);
+
+            for (DateTime time = firstPickupTime;
+                 time <= endTime;
+                 time = time.AddMinutes(intervalMinutes))
+            {
+                pickupTimes.Add(time);
+            }
+
+            return pickupTimes;
         }
     }
 }

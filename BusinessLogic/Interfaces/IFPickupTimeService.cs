@@ -1,13 +1,26 @@
-﻿using DataAccess.Model;
-using System;
-using System.Collections.Generic;
-using System.Text;
+
+using DataAccess.Model;
 
 namespace BusinessLogic.Interfaces
 {
     public interface IFPickupTimeService
     {
-        // Calculates when an order is estimated to be ready for pickup based on the restaurant's kitchen stations and their capacity.
-        DateTime CalculateEstimatedReadyTime(Order order);
+        DateTime CalculateEstimatedReadyTime(Order order, KitchenStation station);
+
+        int CalculateQuantityToAssign(
+            KitchenStation station,
+            StationCapacitySlot slot,
+            int requestedQuantity);
+
+        Dictionary<DateTime, int> CalculateSlotAssignment(
+            KitchenStation station,
+            int requestedQuantity,
+            DateTime? earliestStartTime = null);
+
+        List<DateTime> CalculateAvailablePickupTimes(
+            Order order,
+            KitchenStation station,
+            int windowHours = 8,
+            int intervalMinutes = 10);
     }
 }

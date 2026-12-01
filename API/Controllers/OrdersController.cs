@@ -1,18 +1,23 @@
-﻿using Microsoft.AspNetCore.Mvc;
+
+using Microsoft.AspNetCore.Mvc;
 using BusinessLogic.Interfaces;
 using Contracts.Requests;
 using Contracts.Responses;
 using DataAccess.Model;
 using DataAccess.Enums;
+using DataAccess.Interfaces;
 
 namespace API.Controllers
 {
     [ApiController]
     [Route("api/v1/[controller]")]
-    public class OrdersController(IFOrderService orderService)
+    public class OrdersController(
+        IFOrderService orderService,
+        IFOrderDao orderDao)
         : ControllerBase
     {
         private readonly IFOrderService _orderService = orderService;
+        private readonly IFOrderDao _orderDao = orderDao;
 
         [HttpPost]
         public IActionResult CreateOrder(
@@ -77,6 +82,28 @@ namespace API.Controllers
                         message = "Der opstod en fejl ved oprettelse af ordren."
                     });
             }
+        }
+
+        [HttpGet("{restaurantId}/FoodItemSales")]
+        public IActionResult GetFoodItemSales(int restaurantId)
+        {
+            if (restaurantId <= 0)
+                return BadRequest();
+
+            var sales = _orderDao.GetFoodItemSalesByRestaurantId(restaurantId);
+
+            return Ok(sales);
+        }
+
+        [HttpGet("{restaurantId}/Active")]
+        public IActionResult GetActiveOrders(int restaurantId)
+        {
+            if (restaurantId <= 0)
+                return BadRequest();
+
+            var orders = _orderDao.GetActiveOrdersByRestaurantId(restaurantId);
+
+            return Ok(orders);
         }
     }
 }
