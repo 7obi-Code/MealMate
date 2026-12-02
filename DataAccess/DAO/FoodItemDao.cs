@@ -133,6 +133,7 @@ namespace DataAccess.DAO
         public int CreateFoodItem(FoodItem foodItem, int categoryId, decimal amount)
         {
             using var connection = CreateConnection();
+            connection.Open();
             using var transaction = connection.BeginTransaction();
 
             try
@@ -205,6 +206,7 @@ namespace DataAccess.DAO
         public bool UpdateFoodItem(FoodItem foodItem, decimal amount)
         {
             using var connection = CreateConnection();
+            connection.Open();
             using var transaction = connection.BeginTransaction();
 
             try
@@ -261,6 +263,7 @@ namespace DataAccess.DAO
         public bool DeleteFoodItem(int foodItemId)
         {
             using var connection = CreateConnection();
+            connection.Open();
             using var transaction = connection.BeginTransaction();
 
             try

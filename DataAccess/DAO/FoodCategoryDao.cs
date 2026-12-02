@@ -190,23 +190,70 @@ public class FoodCategoryDao : BaseDao, IFFoodCategoryDao
 
         try
         {
-            // Remove food items from the category.
-            const string updateSql = """
-                UPDATE mealmate_v1."FoodItem"
-                SET "categoryId_fk" = NULL
-                WHERE "categoryId_fk" = @CategoryId;
-                """;
+            const string getMenuSql = """
+            SELECT "menuId_fk"
+            FROM mealmate_v1."FoodCategory"
+            WHERE "categoryId" = @CategoryId;
+            """;
 
-            connection.Execute(
-                updateSql,
+            int? menuId = connection.QuerySingleOrDefault<int?>(
+                getMenuSql,
                 new { CategoryId = categoryId },
                 transaction);
 
-            // Delete the category.
-            const string deleteSql = """
-                DELETE FROM mealmate_v1."FoodCategory"
-                WHERE "categoryId" = @CategoryId;
+            if (menuId == null)
+            {
+                transaction.Rollback();
+                return false;
+            }
+            const string getUncategorizedSql = """
+            SELECT "categoryId"
+            FROM mealmate_v1."FoodCategory"
+            WHERE "menuId_fk" = @MenuId
+            AND "name" = 'Uncategorized'
+            LIMIT 1;
+            """;
+
+            int? uncategorizedId = connection.QuerySingleOrDefault<int?>(
+                getUncategorizedSql,
+                new { MenuId = menuId.Value },
+                transaction);
+
+            if (uncategorizedId == null)
+            {
+                const string createUncategorizedSql = """
+                INSERT INTO mealmate_v1."FoodCategory"
+                    ("menuId_fk", "name")
+                VALUES
+                    (@MenuId, 'Uncategorized')
+                RETURNING "categoryId";
                 """;
+
+                uncategorizedId = connection.QuerySingle<int>(
+                    createUncategorizedSql,
+                    new { MenuId = menuId.Value },
+                    transaction);
+            }
+
+            const string moveItemsSql = """
+            UPDATE mealmate_v1."FoodItem"
+            SET "categoryId_fk" = @UncategorizedId
+            WHERE "categoryId_fk" = @CategoryId;
+            """;
+
+            connection.Execute(
+                moveItemsSql,
+                new
+                {
+                    UncategorizedId = uncategorizedId.Value,
+                    CategoryId = categoryId
+                },
+                transaction);
+
+            const string deleteSql = """
+            DELETE FROM mealmate_v1."FoodCategory"
+            WHERE "categoryId" = @CategoryId;
+            """;
 
             int rowsAffected = connection.Execute(
                 deleteSql,
