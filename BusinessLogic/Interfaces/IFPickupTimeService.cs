@@ -5,7 +5,9 @@ namespace BusinessLogic.Interfaces
 {
     public interface IFPickupTimeService
     {
-        DateTime CalculateEstimatedReadyTime(Order order, KitchenStation station);
+        DateTime CalculateEstimatedReadyTime(
+            Order order,
+            List<KitchenStation> stations);
 
         int CalculateQuantityToAssign(
             KitchenStation station,
@@ -19,7 +21,7 @@ namespace BusinessLogic.Interfaces
 
         List<DateTime> CalculateAvailablePickupTimes(
             Order order,
-            KitchenStation station,
+            List<KitchenStation> stations,
             int windowHours = 8,
             int intervalMinutes = 10);
     }

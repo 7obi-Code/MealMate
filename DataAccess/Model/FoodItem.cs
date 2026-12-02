@@ -11,5 +11,6 @@ namespace DataAccess.Model
         public List<Price> Prices { get; set; } = new();
         public List<FoodItemIngredient> Ingredients { get; set; } = new();
         public int PreparationMinutes { get; set; }
+        public int? KitchenStationId { get; set; }
     }
 }

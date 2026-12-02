@@ -54,5 +54,21 @@ namespace APIClient
 
             return response.IsSuccessful;
         }
+        public List<KitchenStation> GetKitchenStationsByRestaurantId(int restaurantId)
+        {
+            var request = new RestRequest(
+                $"{restaurantId}/KitchenStations",
+                Method.Get
+            );
+
+            var response = _client.Execute<List<KitchenStation>>(request);
+
+            if (response.IsSuccessful && response.Data != null)
+            {
+                return response.Data;
+            }
+
+            return new List<KitchenStation>();
+        }
     }
 }

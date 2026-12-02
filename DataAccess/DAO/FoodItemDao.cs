@@ -28,7 +28,8 @@ namespace DataAccess.DAO
                     "foodItemId" AS "FoodItemId",
                     "name" AS "Name",
                     "description" AS "Description",
-                    "isAvailable" AS "IsAvailable"
+                    "isAvailable" AS "IsAvailable",
+                    "KitchenStationId" AS "KitchenStationId"
                 FROM mealmate_v1."FoodItem"
                 WHERE "foodItemId" = @FoodItemId;
                 """;
@@ -54,7 +55,8 @@ namespace DataAccess.DAO
                     "foodItemId" AS "FoodItemId",
                     "name" AS "Name",
                     "description" AS "Description",
-                    "isAvailable" AS "IsAvailable"
+                    "isAvailable" AS "IsAvailable",
+                    "KitchenStationId" AS "KitchenStationId"
                 FROM mealmate_v1."FoodItem"
                 WHERE "categoryId_fk" = @CategoryId;
                 """;
@@ -81,7 +83,8 @@ namespace DataAccess.DAO
                     fi."foodItemId" AS "FoodItemId",
                     fi."name" AS "Name",
                     fi."description" AS "Description",
-                    fi."isAvailable" AS "IsAvailable"
+                    fi."isAvailable" AS "IsAvailable",
+                    fi."KitchenStationId" AS "KitchenStationId"
                 FROM mealmate_v1."FoodItem" fi
                 JOIN mealmate_v1."FoodCategory" fc
                     ON fc."categoryId" = fi."categoryId_fk"
@@ -139,22 +142,24 @@ namespace DataAccess.DAO
             try
             {
                 const string foodItemSql = """
-            INSERT INTO mealmate_v1."FoodItem"
-            (
-                "categoryId_fk",
-                "name",
-                "description",
-                "isAvailable"
-            )
-            VALUES
-            (
-                @CategoryId,
-                @Name,
-                @Description,
-                @IsAvailable
-            )
-            RETURNING "foodItemId";
-            """;
+    INSERT INTO mealmate_v1."FoodItem"
+    (
+        "categoryId_fk",
+        "name",
+        "description",
+        "isAvailable",
+        "KitchenStationId"
+    )
+    VALUES
+    (
+        @CategoryId,
+        @Name,
+        @Description,
+        @IsAvailable,
+        @KitchenStationId
+    )
+    RETURNING "foodItemId";
+    """;
 
                 int foodItemId = connection.QuerySingle<int>(
                     foodItemSql,
@@ -163,7 +168,8 @@ namespace DataAccess.DAO
                         CategoryId = categoryId,
                         foodItem.Name,
                         foodItem.Description,
-                        foodItem.IsAvailable
+                        foodItem.IsAvailable,
+                        foodItem.KitchenStationId
                     },
                     transaction
                 );
@@ -212,13 +218,14 @@ namespace DataAccess.DAO
             try
             {
                 const string foodItemSql = """
-            UPDATE mealmate_v1."FoodItem"
-            SET
-                "name" = @Name,
-                "description" = @Description,
-                "isAvailable" = @IsAvailable
-            WHERE "foodItemId" = @FoodItemId;
-            """;
+    UPDATE mealmate_v1."FoodItem"
+    SET
+        "name" = @Name,
+        "description" = @Description,
+        "isAvailable" = @IsAvailable,
+        "KitchenStationId" = @KitchenStationId
+    WHERE "foodItemId" = @FoodItemId;
+    """;
 
                 int affectedRows = connection.Execute(
                     foodItemSql,

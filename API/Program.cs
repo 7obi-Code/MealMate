@@ -16,6 +16,9 @@ var connectionString = builder.Configuration
     ?? throw new InvalidOperationException(
         "Connection string 'DefaultConnection' mangler.");
 
+builder.Services.AddScoped<IFKitchenStationDao>(provider =>
+    new KitchenStationDao(connectionString));
+
 // Register FoodItemIngredientDao.
 builder.Services.AddScoped<IFFoodItemIngredientDao>(
     _ => new FoodItemIngredientDao(connectionString));

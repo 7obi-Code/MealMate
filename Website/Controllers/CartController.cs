@@ -276,10 +276,11 @@ public class CartController : Controller
         if (!order.OrderLines.Any())
             return 0;
 
-        var station = CreateTestStation(order.CreatedAt);
+        var stations = _restaurantApiClient
+    .GetKitchenStationsByRestaurantId(restaurantId);
 
         var readyTime = _pickupTimeService
-            .CalculateEstimatedReadyTime(order, station);
+            .CalculateEstimatedReadyTime(order, stations);
 
         return Math.Max(
             0,
@@ -311,11 +312,12 @@ public class CartController : Controller
         if (!order.OrderLines.Any())
             return new List<DateTime>();
 
-        var station = CreateTestStation(order.CreatedAt);
+        var stations = _restaurantApiClient
+    .GetKitchenStationsByRestaurantId(restaurantId);
 
         return _pickupTimeService.CalculateAvailablePickupTimes(
             order,
-            station,
+            stations,
             windowHours: 8,
             intervalMinutes: 10);
     }
@@ -351,27 +353,5 @@ public class CartController : Controller
         }
 
         return order;
-    }
-
-    private KitchenStation CreateTestStation(DateTime startTime)
-    {
-        var station = new KitchenStation
-        {
-            Name = "Testkøkken",
-            CapacityPerInterval = 3,
-            IntervalMinutes = 10
-        };
-
-        station.CapacitySlots = Enumerable.Range(0, 48)
-            .Select(i => new StationCapacitySlot
-            {
-                SlotId = i + 1,
-                StartTime = startTime.AddMinutes(
-                    i * station.IntervalMinutes),
-                ReservedQuantity = 0
-            })
-            .ToList();
-
-        return station;
     }
 }

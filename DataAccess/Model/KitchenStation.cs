@@ -10,5 +10,7 @@ namespace DataAccess.Model
         public int CapacityPerInterval { get; set; }
         public int IntervalMinutes { get; set; }
         public List<StationCapacitySlot> CapacitySlots { get; set; } = new();
+        public int KitchenStationId { get; set; }
+        public int RestaurantId { get; set; }
     }
 }
