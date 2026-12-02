@@ -1,10 +1,10 @@
-﻿
-using NUnit.Framework;
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
 using BusinessLogic.Services;
 using DataAccess.Model;
-using System;
 
-namespace BusinessLogic.Tests
+namespace UnitTests
 {
     [TestFixture]
     public class PickupTimeServiceTests

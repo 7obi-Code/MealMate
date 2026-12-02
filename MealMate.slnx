@@ -8,5 +8,6 @@
   <Project Path="BusinessLogic/BusinessLogic.csproj" Id="63ce3554-05cb-4671-8f64-f10ea1d60c66" />
   <Project Path="Contracts/Contracts.csproj" Id="0d7a0a4c-0437-4b98-9bac-1804be3daa98" />
   <Project Path="DataAccess/DataAccess.csproj" Id="9f781a8f-2424-4466-94cc-4afad2d74c02" />
+  <Project Path="UnitTests/UnitTests.csproj" Id="7b225fc9-003c-4cce-ac84-7a99c27a781b" />
   <Project Path="Website/Website.csproj" Id="3302b0dc-8383-4051-95b9-79c4027e6dba" />
 </Solution>
