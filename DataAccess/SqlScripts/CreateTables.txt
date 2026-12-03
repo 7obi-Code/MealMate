@@ -1,4 +1,5 @@
-﻿BEGIN;
+﻿
+BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS mealmate_v1;
 
@@ -45,6 +46,44 @@ CREATE TABLE mealmate_v1."Restaurant" (
         REFERENCES mealmate_v1."AmusementPark"("parkId")
 );
 
+-- KitchenStation
+CREATE TABLE mealmate_v1."KitchenStation" (
+    "KitchenStationId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "RestaurantId" INTEGER NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "CapacityPerInterval" INTEGER NOT NULL,
+    "IntervalMinutes" INTEGER NOT NULL,
+
+    CONSTRAINT "FK_KitchenStation_Restaurant"
+        FOREIGN KEY ("RestaurantId")
+        REFERENCES mealmate_v1."Restaurant"("restaurantId"),
+
+    CONSTRAINT "CK_KitchenStation_Capacity"
+        CHECK ("CapacityPerInterval" > 0),
+
+    CONSTRAINT "CK_KitchenStation_Interval"
+        CHECK ("IntervalMinutes" > 0)
+);
+
+-- StationCapacitySlot
+CREATE TABLE mealmate_v1."StationCapacitySlot" (
+    "SlotId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "KitchenStationId" INTEGER NOT NULL,
+    "StartTime" TIMESTAMPTZ NOT NULL,
+    "ReservedQuantity" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "FK_StationCapacitySlot_KitchenStation"
+        FOREIGN KEY ("KitchenStationId")
+        REFERENCES mealmate_v1."KitchenStation"("KitchenStationId")
+        ON DELETE CASCADE,
+
+    CONSTRAINT "CK_StationCapacitySlot_ReservedQuantity"
+        CHECK ("ReservedQuantity" >= 0),
+
+    CONSTRAINT "UQ_StationCapacitySlot_Station_StartTime"
+        UNIQUE ("KitchenStationId", "StartTime")
+);
+
 -- OrderingPause
 CREATE TABLE mealmate_v1."OrderingPause" (
     "pauseId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -83,13 +122,21 @@ CREATE TABLE mealmate_v1."FoodCategory" (
 -- FoodItem
 CREATE TABLE mealmate_v1."FoodItem" (
     "foodItemId" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    "categoryId_fk" INTEGER NOT NULL,
+    "categoryId_fk" INTEGER NULL,
     "name" VARCHAR(150) NOT NULL,
     "description" TEXT,
     "isAvailable" BOOLEAN NOT NULL DEFAULT TRUE,
+    "KitchenStationId" INTEGER NULL,
 
-    FOREIGN KEY ("categoryId_fk")
+    CONSTRAINT "FK_FoodItem_FoodCategory"
+        FOREIGN KEY ("categoryId_fk")
         REFERENCES mealmate_v1."FoodCategory"("categoryId")
+        ON DELETE SET NULL,
+
+    CONSTRAINT "FK_FoodItem_KitchenStation"
+        FOREIGN KEY ("KitchenStationId")
+        REFERENCES mealmate_v1."KitchenStation"("KitchenStationId")
+        ON DELETE SET NULL
 );
 
 -- Ingredient
