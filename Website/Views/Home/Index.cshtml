@@ -43,8 +43,23 @@
 
                             <div class="card restaurant-card h-100 shadow-sm">
 
-                                <div class="restaurant-image-placeholder">
-                                    <span class="restaurant-icon">🍽️</span>
+                                <div class="restaurant-image-container">
+                                    @if (restaurant.Name == "Burger House")
+                                    {
+                                        <img src="~/images/BurgerHouse.webp"
+                                             alt="Burger House"
+                                             class="restaurant-image" />
+                                    }
+                                    else if (restaurant.Name == "Pizza Palace")
+                                    {
+                                        <img src="~/images/PizzaPalace.webp"
+                                             alt="Pizza Palace"
+                                             class="restaurant-image" />
+                                    }
+                                    else
+                                    {
+                                        <span class="restaurant-icon">🍽️</span>
+                                    }
                                 </div>
 
                                 <div class="card-body">
@@ -197,4 +212,19 @@
             padding: 0.8rem 1.2rem;
         }
     }
+
+        .restaurant-image-container {
+        width: 100%;
+        height: 280px;
+        overflow: hidden;
+        background: white;
+        }
+
+        .restaurant-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
 </style>
