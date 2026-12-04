@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Website.Extensions;
 using Website.Models;
 using DataAccess.Enums;
+using Contracts.Requests;
 
 namespace Website.Controllers;
 
@@ -17,14 +18,12 @@ public class CartController : Controller
     private const string SelectedPickupTimeSessionKey = "MealMateSelectedPickupTime";
 
     private readonly RestaurantApiClient _restaurantApiClient;
-    private readonly IFPickupTimeService _pickupTimeService;
 
     public CartController(
         RestaurantApiClient restaurantApiClient,
         IFPickupTimeService pickupTimeService)
     {
         _restaurantApiClient = restaurantApiClient;
-        _pickupTimeService = pickupTimeService;
     }
 
     [HttpGet]
@@ -213,10 +212,9 @@ public class CartController : Controller
             "Restaurant",
             new { id = restaurantId, cartOpen = true });
     }
-
     private void UpdateCartTimes(
-        List<CartItem> cart,
-        int restaurantId)
+    List<CartItem> cart,
+    int restaurantId)
     {
         if (!cart.Any())
         {
@@ -231,127 +229,42 @@ public class CartController : Controller
             return;
         }
 
-        int waitMinutes = CalculateEstimatedWaitMinutes(
-            cart,
-            restaurantId);
+        var request = new CalculatePickupTimesRequest
+        {
+            RestaurantId = restaurantId,
+
+            Items = cart.Select(item => new PickupTimeItemRequest
+            {
+                FoodItemId = item.FoodItemId,
+                Quantity = item.Quantity
+            }).ToList()
+        };
+
+        var result = _restaurantApiClient.CalculatePickupTimes(request);
+
+        if (result == null)
+        {
+            HttpContext.Session.SetInt32(WaitSessionKey, 0);
+
+            HttpContext.Session.SetObject(
+                PickupTimesSessionKey,
+                new List<DateTime>());
+
+            HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
+
+            return;
+        }
 
         HttpContext.Session.SetInt32(
             WaitSessionKey,
-            waitMinutes);
-
-        var pickupTimes = CalculateAvailablePickupTimes(
-            cart,
-            restaurantId);
+            result.EstimatedWaitMinutes);
 
         HttpContext.Session.SetObject(
             PickupTimesSessionKey,
-            pickupTimes);
+            result.AvailablePickupTimes);
 
         // Et tidligere valgt tidspunkt skal vælges igen,
         // hvis kurvens indhold ændres.
         HttpContext.Session.Remove(SelectedPickupTimeSessionKey);
-    }
-
-    private int CalculateEstimatedWaitMinutes(
-        List<CartItem> cart,
-        int restaurantId)
-    {
-        if (!cart.Any())
-            return 0;
-
-        var restaurant =
-            _restaurantApiClient.GetRestaurantMenuById(restaurantId);
-
-        if (restaurant == null)
-            return 0;
-
-        var foodItems = restaurant.Menus
-            .Where(menu => menu.IsActive)
-            .SelectMany(menu => menu.Categories)
-            .SelectMany(category => category.FoodItems)
-            .ToList();
-
-        var order = CreateOrder(cart, foodItems);
-
-        if (!order.OrderLines.Any())
-            return 0;
-
-        var stations = _restaurantApiClient
-    .GetKitchenStationsByRestaurantId(restaurantId);
-
-        var readyTime = _pickupTimeService
-            .CalculateEstimatedReadyTime(order, stations);
-
-        return Math.Max(
-            0,
-            (int)Math.Ceiling(
-                (readyTime - DateTime.Now).TotalMinutes));
-    }
-
-    private List<DateTime> CalculateAvailablePickupTimes(
-        List<CartItem> cart,
-        int restaurantId)
-    {
-        if (!cart.Any())
-            return new List<DateTime>();
-
-        var restaurant =
-            _restaurantApiClient.GetRestaurantMenuById(restaurantId);
-
-        if (restaurant == null)
-            return new List<DateTime>();
-
-        var foodItems = restaurant.Menus
-            .Where(menu => menu.IsActive)
-            .SelectMany(menu => menu.Categories)
-            .SelectMany(category => category.FoodItems)
-            .ToList();
-
-        var order = CreateOrder(cart, foodItems);
-
-        if (!order.OrderLines.Any())
-            return new List<DateTime>();
-
-        var stations = _restaurantApiClient
-    .GetKitchenStationsByRestaurantId(restaurantId);
-
-        return _pickupTimeService.CalculateAvailablePickupTimes(
-            order,
-            stations,
-            windowHours: 8,
-            intervalMinutes: 10);
-    }
-
-    private Order CreateOrder(
-        List<CartItem> cart,
-        List<FoodItem> foodItems)
-    {
-        var order = new Order
-        {
-            CreatedAt = DateTime.Now,
-            OrderStatus = OrderStatus.Cart,
-            OrderType = OrderType.Online
-        };
-
-        foreach (var cartItem in cart)
-        {
-            var foodItem = foodItems.FirstOrDefault(
-                item => item.FoodItemId == cartItem.FoodItemId);
-
-            if (foodItem == null)
-                continue;
-
-            order.OrderLines.Add(new OrderLine
-            {
-                Order = order,
-                FoodItemId = foodItem.FoodItemId,
-                FoodItem = foodItem,
-                Quantity = cartItem.Quantity,
-                UnitPrice = cartItem.UnitPrice,
-                SubTotal = cartItem.SubTotal
-            });
-        }
-
-        return order;
     }
 }

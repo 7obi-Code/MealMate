@@ -3,6 +3,8 @@ using DataAccess.Model;
 using DataAccess.DTOs;
 using RestSharp;
 using System.Collections.Generic;
+using Contracts.Requests;
+using Contracts.Responses;
 
 namespace APIClient
 {
@@ -69,6 +71,22 @@ namespace APIClient
             }
 
             return new List<KitchenStation>();
+        }
+        public CalculatePickupTimesResponse? CalculatePickupTimes(CalculatePickupTimesRequest pickupRequest)
+        {
+            var request = new RestRequest("PickupTimes", Method.Post);
+
+            request.AddJsonBody(pickupRequest);
+
+            var response =
+                _client.Execute<CalculatePickupTimesResponse>(request);
+
+            if (response.IsSuccessful && response.Data != null)
+            {
+                return response.Data;
+            }
+
+            return null;
         }
     }
 }

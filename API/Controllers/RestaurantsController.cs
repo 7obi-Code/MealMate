@@ -1,4 +1,9 @@
 ﻿
+using BusinessLogic.Interfaces;
+using BusinessLogic.Services;
+using Contracts.Requests;
+using Contracts.Responses;
+using DataAccess.Enums;
 using DataAccess.Interfaces;
 using DataAccess.Model;
 using Microsoft.AspNetCore.Mvc;
@@ -11,16 +16,20 @@ namespace API.Controllers
     {
         private readonly IFRestaurantDao _restaurantDao;
         private readonly IFKitchenStationDao _kitchenStationDao;
+        private readonly IFPickupTimeService _pickupTimeService;
 
-        public RestaurantsController(
-            IFRestaurantDao restaurantDao,
-            IFKitchenStationDao kitchenStationDao)
-        {
-            _restaurantDao = restaurantDao;
-            _kitchenStationDao = kitchenStationDao;
-        }
 
-        [HttpGet]
+    public RestaurantsController(
+          IFRestaurantDao restaurantDao,
+          IFKitchenStationDao kitchenStationDao,
+          IFPickupTimeService pickupTimeService)
+    {
+        _restaurantDao = restaurantDao;
+        _kitchenStationDao = kitchenStationDao;
+        _pickupTimeService = pickupTimeService;
+    }
+
+    [HttpGet]
         public ActionResult<List<Restaurant>> GetAllRestaurants()
         {
             var restaurants = _restaurantDao.GetAllRestaurants();
@@ -64,6 +73,96 @@ namespace API.Controllers
                 return NotFound();
 
             return Ok();
+        }
+        [HttpPost("PickupTimes")]
+        public ActionResult<CalculatePickupTimesResponse> CalculatePickupTimes(
+    [FromBody] CalculatePickupTimesRequest request)
+        {
+            if (request.Items == null || !request.Items.Any())
+                return BadRequest("Kurven er tom.");
+
+            if (request.Items.Any(item =>
+                item.FoodItemId <= 0 || item.Quantity <= 0))
+            {
+                return BadRequest("Ugyldige varer eller antal.");
+            }
+
+            var restaurant =
+                _restaurantDao.GetRestaurantMenuById(request.RestaurantId);
+
+            if (restaurant == null)
+                return NotFound("Restauranten blev ikke fundet.");
+
+            var foodItems = restaurant.Menus
+                .Where(menu => menu.IsActive)
+                .SelectMany(menu => menu.Categories)
+                .SelectMany(category => category.FoodItems)
+                .ToList();
+
+            var order = new Order
+            {
+                CreatedAt = DateTime.Now,
+                OrderStatus = OrderStatus.Cart,
+                OrderType = OrderType.Online
+            };
+
+            foreach (var item in request.Items)
+            {
+                var foodItem = foodItems.FirstOrDefault(
+                    food => food.FoodItemId == item.FoodItemId
+                            && food.IsAvailable);
+
+                if (foodItem == null)
+                {
+                    return BadRequest(
+                        $"FoodItem {item.FoodItemId} blev ikke fundet eller er ikke tilgængelig.");
+                }
+
+                order.OrderLines.Add(new OrderLine
+                {
+                    Order = order,
+                    FoodItemId = foodItem.FoodItemId,
+                    FoodItem = foodItem,
+                    Quantity = item.Quantity
+                });
+            }
+
+            var stations =
+                _kitchenStationDao.GetKitchenStationsByRestaurantId(
+                    request.RestaurantId);
+            if (stations == null || !stations.Any())
+            {
+                return BadRequest("Restauranten har ingen køkkenstationer.");
+            }
+
+            try
+            {
+                var pickupTimes =
+                    _pickupTimeService.CalculateAvailablePickupTimes(
+                        order,
+                        stations);
+
+                var estimatedReadyTime =
+                    _pickupTimeService.CalculateEstimatedReadyTime(
+                        order,
+                        stations);
+
+                var response = new CalculatePickupTimesResponse
+                {
+                    EstimatedWaitMinutes = Math.Max(
+                        0,
+                        (int)Math.Ceiling(
+                            (estimatedReadyTime - DateTime.Now).TotalMinutes)),
+
+                    AvailablePickupTimes = pickupTimes
+                };
+
+                return Ok(response);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return BadRequest(exception.Message);
+            }
         }
     }
 }

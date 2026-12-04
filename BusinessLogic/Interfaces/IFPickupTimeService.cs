@@ -1,4 +1,3 @@
-
 using DataAccess.Model;
 
 namespace BusinessLogic.Interfaces

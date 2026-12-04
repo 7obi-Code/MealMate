@@ -16,6 +16,7 @@ var connectionString = builder.Configuration
     ?? throw new InvalidOperationException(
         "Connection string 'DefaultConnection' mangler.");
 
+// Register KitchenStationDao.
 builder.Services.AddScoped<IFKitchenStationDao>(provider =>
     new KitchenStationDao(connectionString));
 
@@ -51,7 +52,7 @@ builder.Services.AddScoped<IFOrderDao>(provider =>
         connectionString,
         provider.GetRequiredService<IFCustomerDao>()));
 
-// Register OrderService and inject DAO dependencies.
+// Register OrderService.
 builder.Services.AddScoped<IFOrderService>(provider =>
     new OrderService(
         provider.GetRequiredService<IFOrderDao>(),
@@ -62,12 +63,18 @@ builder.Services.AddScoped<IFOrderService>(provider =>
 builder.Services.AddScoped<IFFoodCategoryDao>(
     _ => new FoodCategoryDao(connectionString));
 
+// Register PickupTimeService.
+builder.Services.AddScoped<IFPickupTimeService, PickupTimeService>();
+
+builder.Services.AddSwaggerGen();
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();

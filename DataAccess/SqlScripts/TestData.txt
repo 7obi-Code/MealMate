@@ -80,18 +80,34 @@ WHERE "name" = 'Pizza Palace';
 
 -- =====================================================
 -- StationCapacitySlot
--- Create 8 future capacity slots per kitchen station
+-- Create 8 hours of future capacity slots per kitchen station
 -- =====================================================
 
 INSERT INTO mealmate_v1."StationCapacitySlot"
     ("KitchenStationId", "StartTime", "ReservedQuantity")
 SELECT
     ks."KitchenStationId",
-    date_trunc('hour', NOW()) + INTERVAL '1 hour'
-        + (slot_number * INTERVAL '15 minutes'),
+    slots."StartTime",
     0
 FROM mealmate_v1."KitchenStation" ks
-CROSS JOIN generate_series(0, 7) AS slot_number;
+CROSS JOIN LATERAL generate_series(
+    to_timestamp(
+        (
+            floor(
+                extract(epoch FROM NOW()) /
+                (ks."IntervalMinutes" * 60)
+            ) + 1
+        ) * (ks."IntervalMinutes" * 60)
+    ),
+    NOW() + INTERVAL '8 hours',
+    make_interval(mins => ks."IntervalMinutes")
+) AS slots("StartTime")
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM mealmate_v1."StationCapacitySlot" existing
+    WHERE existing."KitchenStationId" = ks."KitchenStationId"
+      AND existing."StartTime" = slots."StartTime"
+);
 
 
 -- =====================================================

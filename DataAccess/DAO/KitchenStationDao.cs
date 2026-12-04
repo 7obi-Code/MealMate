@@ -34,16 +34,15 @@ namespace DataAccess.DAO
             ).ToList();
 
             const string slotSql = """
-                SELECT
-                    "SlotId" AS "SlotId",
-                    "KitchenStationId" AS "KitchenStationId",
-                    "StartTime" AS "StartTime",
-                    "ReservedQuantity" AS "ReservedQuantity"
-                FROM mealmate_v1."StationCapacitySlot"
-                WHERE "KitchenStationId" = @KitchenStationId
-                AND "StartTime" >= NOW()
-                ORDER BY "StartTime";
-                """;
+        SELECT
+        "SlotId" AS "SlotId",
+        "KitchenStationId" AS "KitchenStationId",
+        "StartTime" AS "StartTime",
+        "ReservedQuantity" AS "ReservedQuantity"
+    FROM mealmate_v1."StationCapacitySlot"
+    WHERE "KitchenStationId" = @KitchenStationId
+    ORDER BY "StartTime";
+    """;
 
             foreach (var station in stations)
             {
