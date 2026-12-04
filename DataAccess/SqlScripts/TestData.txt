@@ -1,6 +1,10 @@
-﻿BEGIN;
+﻿
+BEGIN;
 
+-- =====================================================
 -- PostalCode
+-- =====================================================
+
 INSERT INTO mealmate_v1."PostalCode"
     ("postalCode", "city")
 VALUES
@@ -11,7 +15,10 @@ VALUES
     ('9330', 'Dronninglund');
 
 
+-- =====================================================
 -- AmusementPark
+-- =====================================================
+
 INSERT INTO mealmate_v1."AmusementPark"
     ("name", "streetName", "streetNumber", "postalCode_fk")
 SELECT
@@ -23,7 +30,10 @@ FROM mealmate_v1."PostalCode"
 WHERE "postalCode" = '9000';
 
 
--- Restaurant: Burger House
+-- =====================================================
+-- Restaurants
+-- =====================================================
+
 INSERT INTO mealmate_v1."Restaurant"
     ("parkId_fk", "name", "isAcceptingOrders")
 SELECT
@@ -33,8 +43,6 @@ SELECT
 FROM mealmate_v1."AmusementPark"
 WHERE "name" = 'Adventure Park';
 
-
--- Restaurant: Pizza Palace
 INSERT INTO mealmate_v1."Restaurant"
     ("parkId_fk", "name", "isAcceptingOrders")
 SELECT
@@ -45,7 +53,51 @@ FROM mealmate_v1."AmusementPark"
 WHERE "name" = 'Adventure Park';
 
 
--- Menu: Burger House
+-- =====================================================
+-- KitchenStation
+-- =====================================================
+
+INSERT INTO mealmate_v1."KitchenStation"
+    ("RestaurantId", "Name", "CapacityPerInterval", "IntervalMinutes")
+SELECT
+    "restaurantId",
+    'Burger Kitchen',
+    20,
+    15
+FROM mealmate_v1."Restaurant"
+WHERE "name" = 'Burger House';
+
+INSERT INTO mealmate_v1."KitchenStation"
+    ("RestaurantId", "Name", "CapacityPerInterval", "IntervalMinutes")
+SELECT
+    "restaurantId",
+    'Pizza Kitchen',
+    15,
+    15
+FROM mealmate_v1."Restaurant"
+WHERE "name" = 'Pizza Palace';
+
+
+-- =====================================================
+-- StationCapacitySlot
+-- Create 8 future capacity slots per kitchen station
+-- =====================================================
+
+INSERT INTO mealmate_v1."StationCapacitySlot"
+    ("KitchenStationId", "StartTime", "ReservedQuantity")
+SELECT
+    ks."KitchenStationId",
+    date_trunc('hour', NOW()) + INTERVAL '1 hour'
+        + (slot_number * INTERVAL '15 minutes'),
+    0
+FROM mealmate_v1."KitchenStation" ks
+CROSS JOIN generate_series(0, 7) AS slot_number;
+
+
+-- =====================================================
+-- Menu
+-- =====================================================
+
 INSERT INTO mealmate_v1."Menu"
     ("restaurantId_fk", "name", "isActive")
 SELECT
@@ -55,8 +107,6 @@ SELECT
 FROM mealmate_v1."Restaurant"
 WHERE "name" = 'Burger House';
 
-
--- Menu: Pizza Palace
 INSERT INTO mealmate_v1."Menu"
     ("restaurantId_fk", "name", "isActive")
 SELECT
@@ -67,179 +117,316 @@ FROM mealmate_v1."Restaurant"
 WHERE "name" = 'Pizza Palace';
 
 
+-- =====================================================
 -- FoodCategory: Burger House
-INSERT INTO mealmate_v1."FoodCategory"
-    ("menuId_fk", "name")
-SELECT
-    "menuId",
-    'Burgers'
-FROM mealmate_v1."Menu"
-WHERE "name" = 'Main Menu';
+-- =====================================================
 
 INSERT INTO mealmate_v1."FoodCategory"
     ("menuId_fk", "name")
 SELECT
-    "menuId",
-    'Sides'
-FROM mealmate_v1."Menu"
-WHERE "name" = 'Main Menu';
+    m."menuId",
+    category."name"
+FROM mealmate_v1."Menu" m
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+CROSS JOIN (
+    VALUES
+        ('Burgers'),
+        ('Sides'),
+        ('Drinks')
+) AS category("name")
+WHERE r."name" = 'Burger House';
 
-INSERT INTO mealmate_v1."FoodCategory"
-    ("menuId_fk", "name")
-SELECT
-    "menuId",
-    'Drinks'
-FROM mealmate_v1."Menu"
-WHERE "name" = 'Main Menu';
 
-
+-- =====================================================
 -- FoodCategory: Pizza Palace
+-- =====================================================
+
 INSERT INTO mealmate_v1."FoodCategory"
     ("menuId_fk", "name")
 SELECT
-    "menuId",
+    m."menuId",
     'Pizzas'
-FROM mealmate_v1."Menu"
-WHERE "name" = 'Pizza Menu';
+FROM mealmate_v1."Menu" m
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+WHERE r."name" = 'Pizza Palace';
 
 
--- FoodItem: Cheeseburger
+-- =====================================================
+-- FoodItem: Burger House
+-- =====================================================
+
+-- Cheeseburger
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Cheeseburger',
     'Beef patty, cheese and burger bun',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Burgers';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Burgers'
+AND r."name" = 'Burger House'
+AND ks."Name" = 'Burger Kitchen';
 
-
--- FoodItem: Bacon Burger
+-- Bacon Burger
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Bacon Burger',
     'Beef patty, bacon, cheese and burger bun',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Burgers';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Burgers'
+AND r."name" = 'Burger House'
+AND ks."Name" = 'Burger Kitchen';
 
-
--- FoodItem: French Fries
+-- French Fries
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'French Fries',
     'Crispy french fries with salt',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Sides';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Sides'
+AND r."name" = 'Burger House'
+AND ks."Name" = 'Burger Kitchen';
 
-
--- FoodItem: Coca-Cola
+-- Coca-Cola
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Coca-Cola',
     '500 ml Coca-Cola',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Drinks';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Drinks'
+AND r."name" = 'Burger House'
+AND ks."Name" = 'Burger Kitchen';
 
 
--- FoodItem: Margherita
+-- =====================================================
+-- FoodItem: Pizza Palace
+-- =====================================================
+
+-- Margherita
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Margherita',
     'Tomato sauce and mozzarella',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Pizzas';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Pizzas'
+AND r."name" = 'Pizza Palace'
+AND ks."Name" = 'Pizza Kitchen';
 
-
--- FoodItem: Pepperoni
+-- Pepperoni
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Pepperoni',
     'Tomato sauce, mozzarella and pepperoni',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Pizzas';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Pizzas'
+AND r."name" = 'Pizza Palace'
+AND ks."Name" = 'Pizza Kitchen';
 
-
--- FoodItem: Hawaii
+-- Hawaii
 INSERT INTO mealmate_v1."FoodItem"
-    ("categoryId_fk", "name", "description", "isAvailable")
+    ("categoryId_fk", "name", "description", "isAvailable", "KitchenStationId")
 SELECT
-    "categoryId",
+    fc."categoryId",
     'Hawaii',
     'Tomato sauce, mozzarella, ham and pineapple',
-    TRUE
-FROM mealmate_v1."FoodCategory"
-WHERE "name" = 'Pizzas';
+    TRUE,
+    ks."KitchenStationId"
+FROM mealmate_v1."FoodCategory" fc
+JOIN mealmate_v1."Menu" m
+    ON m."menuId" = fc."menuId_fk"
+JOIN mealmate_v1."Restaurant" r
+    ON r."restaurantId" = m."restaurantId_fk"
+JOIN mealmate_v1."KitchenStation" ks
+    ON ks."RestaurantId" = r."restaurantId"
+WHERE fc."name" = 'Pizzas'
+AND r."name" = 'Pizza Palace'
+AND ks."Name" = 'Pizza Kitchen';
 
 
--- Price: Cheeseburger
+-- =====================================================
+-- Ingredient
+-- =====================================================
+
+INSERT INTO mealmate_v1."Ingredient" ("name")
+VALUES
+    ('Cheese'),
+    ('Bacon'),
+    ('Lettuce'),
+    ('Tomato'),
+    ('Onion'),
+    ('Burger Bun'),
+    ('Potato'),
+    ('Tomato Sauce'),
+    ('Mozzarella'),
+    ('Pepperoni'),
+    ('Ham'),
+    ('Pineapple');
+
+
+-- =====================================================
+-- FoodItemIngredient
+-- =====================================================
+
+-- Cheeseburger
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'Cheeseburger'
+AND i."name" IN ('Cheese', 'Lettuce', 'Tomato', 'Burger Bun');
+
+-- Bacon Burger
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'Bacon Burger'
+AND i."name" IN ('Cheese', 'Bacon', 'Burger Bun');
+
+-- French Fries
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'French Fries'
+AND i."name" = 'Potato';
+
+-- Margherita
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'Margherita'
+AND i."name" IN ('Tomato Sauce', 'Mozzarella');
+
+-- Pepperoni
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'Pepperoni'
+AND i."name" IN ('Tomato Sauce', 'Mozzarella', 'Pepperoni');
+
+-- Hawaii
+INSERT INTO mealmate_v1."FoodItemIngredient"
+    ("foodItemId_fk", "ingredientId_fk", "isDefault", "extraPrice")
+SELECT fi."foodItemId", i."ingredientId", TRUE, 0
+FROM mealmate_v1."FoodItem" fi
+CROSS JOIN mealmate_v1."Ingredient" i
+WHERE fi."name" = 'Hawaii'
+AND i."name" IN ('Tomato Sauce', 'Mozzarella', 'Ham', 'Pineapple');
+
+
+-- =====================================================
+-- Price
+-- =====================================================
+
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 79.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Cheeseburger';
 
-
--- Price: Bacon Burger
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 89.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Bacon Burger';
 
-
--- Price: French Fries
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 29.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'French Fries';
 
-
--- Price: Coca-Cola
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 25.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Coca-Cola';
 
-
--- Price: Margherita
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 75.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Margherita';
 
-
--- Price: Pepperoni
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 85.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Pepperoni';
 
-
--- Price: Hawaii
 INSERT INTO mealmate_v1."Price"
     ("foodItemId_fk", "amount")
 SELECT "foodItemId", 85.00
 FROM mealmate_v1."FoodItem"
 WHERE "name" = 'Hawaii';
+
 
 COMMIT;
