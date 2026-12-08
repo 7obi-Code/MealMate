@@ -12,13 +12,28 @@ namespace DataAccess.DAO
 {
     public class OrderDao(
         string connectionString,
-        IFCustomerDao customerDao)
+        IFCustomerDao customerDao,
+        IFKitchenStationDao kitchenStationDao)
         : BaseDao(connectionString), IFOrderDao
     {
         private readonly IFCustomerDao _customerDao = customerDao;
 
-        public int CreateOrder(Order order, Customer? customer)
+        private readonly IFKitchenStationDao _kitchenStationDao = kitchenStationDao;
+
+        public int CreateOrder(
+    Order order,
+    Customer? customer,
+    Dictionary<int, int> capacityReservations)
         {
+            ArgumentNullException.ThrowIfNull(capacityReservations);
+
+            if (capacityReservations.Count == 0 ||
+                capacityReservations.Any(reservation => reservation.Value <= 0))
+            {
+                throw new ArgumentException(
+                    "Ordren mangler gyldige kapacitetsreservationer.");
+            }
+
             // Opret og åbn databaseforbindelse
             using var connection = CreateConnection();
             connection.Open();
@@ -29,7 +44,27 @@ namespace DataAccess.DAO
 
             try
             {
-                // 1. Opret kunden, hvis kundeoplysninger er angivet
+                // 1. Reserver køkkenkapacitet med conditional updates
+                foreach (var reservation in capacityReservations
+                    .OrderBy(reservation => reservation.Key))
+                {
+                    bool capacityReserved =
+                        _kitchenStationDao.ReserveCapacity(
+                            reservation.Key,
+                            reservation.Value,
+                            connection,
+                            transaction);
+
+                    // Afbryd transaktionen, hvis kapaciteten
+                    // er blevet optaget af en anden ordre
+                    if (!capacityReserved)
+                    {
+                        throw new InvalidOperationException(
+                            "Der er ikke længere tilstrækkelig køkkenkapacitet. Vælg et nyt afhentningstidspunkt.");
+                    }
+                }
+
+                // 2. Opret kunden, hvis kundeoplysninger er angivet
                 if (customer != null)
                 {
                     order.CustomerId = _customerDao.CreateCustomer(
@@ -38,18 +73,18 @@ namespace DataAccess.DAO
                         transaction);
                 }
 
-                // 2. Opret ordren
+                // 3. Opret ordren
                 string sqlOrder = """
-                    INSERT INTO mealmate_v1."Order"
-                        ("customerId_fk", "restaurantId_fk",
-                         "orderType", "orderStatus", "createdAt",
-                         "requestedPickupTime", "estimatedReadyTime", "total")
-                    VALUES
-                        (@CustomerId, @RestaurantId,
-                         @OrderType, @OrderStatus, @CreatedAt,
-                         @RequestedPickupTime, @EstimatedReadyTime, @Total)
-                    RETURNING "orderId";
-                    """;
+            INSERT INTO mealmate_v1."Order"
+                ("customerId_fk", "restaurantId_fk",
+                 "orderType", "orderStatus", "createdAt",
+                 "requestedPickupTime", "estimatedReadyTime", "total")
+            VALUES
+                (@CustomerId, @RestaurantId,
+                 @OrderType, @OrderStatus, @CreatedAt,
+                 @RequestedPickupTime, @EstimatedReadyTime, @Total)
+            RETURNING "orderId";
+            """;
 
                 int orderId = connection.QuerySingle<int>(
                     sqlOrder,
@@ -66,15 +101,15 @@ namespace DataAccess.DAO
                     },
                     transaction);
 
-                // 3. Opret ordrelinjerne
+                // 4. Opret ordrelinjerne
                 string sqlOrderLine = """
-                    INSERT INTO mealmate_v1."OrderLine"
-                        ("orderId_fk", "foodItemId_fk",
-                         "quantity", "unitPrice")
-                    VALUES
-                        (@OrderId, @FoodItemId,
-                         @Quantity, @UnitPrice);
-                    """;
+            INSERT INTO mealmate_v1."OrderLine"
+                ("orderId_fk", "foodItemId_fk",
+                 "quantity", "unitPrice")
+            VALUES
+                (@OrderId, @FoodItemId,
+                 @Quantity, @UnitPrice);
+            """;
 
                 foreach (var orderLine in order.OrderLines)
                 {
@@ -90,18 +125,17 @@ namespace DataAccess.DAO
                         transaction);
                 }
 
-                // 4. Gennemfør transaktionen
+                // 5. Gennemfør hele transaktionen
                 transaction.Commit();
 
-                // Returner ID på den oprettede ordre
                 return orderId;
             }
             catch
             {
-                // Rul alle databaseændringer tilbage ved fejl
+                // Rul ordre, kunde, ordrelinjer og
+                // alle kapacitetsreservationer tilbage ved fejl
                 transaction.Rollback();
 
-                // Send den oprindelige exception videre
                 throw;
             }
         }

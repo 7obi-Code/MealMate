@@ -1,4 +1,3 @@
-
 using DataAccess.Model;
 using BusinessLogic.Interfaces;
 
@@ -8,66 +7,39 @@ namespace BusinessLogic.Services
     {
         public DateTime CalculateEstimatedReadyTime(
             Order order,
-            List<KitchenStation> stations)
+            KitchenStation station)
         {
-            if (order == null)
-                throw new ArgumentNullException(nameof(order));
-
-            if (stations == null || !stations.Any())
-                throw new InvalidOperationException(
-                    "Restauranten har ingen køkkenstationer.");
+            ArgumentNullException.ThrowIfNull(order);
+            ArgumentNullException.ThrowIfNull(station);
 
             if (order.OrderLines == null || !order.OrderLines.Any())
+            {
                 throw new InvalidOperationException(
                     "Ordren indeholder ingen ordrelinjer.");
-
-            DateTime latestReadyTime = order.CreatedAt;
-
-            // Hver ret skal behandles på den station, den er tilknyttet.
-            var stationGroups = order.OrderLines
-                .GroupBy(line => line.FoodItem.KitchenStationId);
-
-            foreach (var group in stationGroups)
-            {
-                if (!group.Key.HasValue)
-                    throw new InvalidOperationException(
-                        "En ret mangler tilknytning til en køkkenstation.");
-
-                var station = stations.FirstOrDefault(
-                    s => s.KitchenStationId == group.Key.Value);
-
-                if (station == null)
-                    throw new InvalidOperationException(
-                        $"Køkkenstation {group.Key.Value} blev ikke fundet.");
-
-                int totalQuantity = group.Sum(line => line.Quantity);
-
-                int longestPreparationTime = group.Max(
-                    line => line.FoodItem.PreparationMinutes);
-
-                var assignment = CalculateSlotAssignment(
-                    station,
-                    totalQuantity,
-                    order.CreatedAt);
-
-                DateTime lastAssignedSlot = assignment.Keys.Max();
-
-                DateTime capacityReadyTime =
-                    lastAssignedSlot.AddMinutes(station.IntervalMinutes);
-
-                DateTime preparationReadyTime =
-                    order.CreatedAt.AddMinutes(longestPreparationTime);
-
-                DateTime stationReadyTime =
-                    capacityReadyTime > preparationReadyTime
-                        ? capacityReadyTime
-                        : preparationReadyTime;
-
-                if (stationReadyTime > latestReadyTime)
-                    latestReadyTime = stationReadyTime;
             }
 
-            return latestReadyTime;
+            int totalQuantity = order.OrderLines
+                .Sum(line => line.Quantity);
+
+            int longestPreparationTime = order.OrderLines
+                .Max(line => line.FoodItem.PreparationMinutes);
+
+            var assignment = CalculateSlotAssignment(
+                station,
+                totalQuantity,
+                order.CreatedAt);
+
+            DateTime lastAssignedSlot = assignment.Keys.Max();
+
+            DateTime capacityReadyTime = lastAssignedSlot
+                .AddMinutes(station.IntervalMinutes);
+
+            DateTime preparationReadyTime = order.CreatedAt
+                .AddMinutes(longestPreparationTime);
+
+            return capacityReadyTime > preparationReadyTime
+                ? capacityReadyTime
+                : preparationReadyTime;
         }
 
         public int CalculateQuantityToAssign(
@@ -83,39 +55,85 @@ namespace BusinessLogic.Services
         public Dictionary<DateTime, int> CalculateSlotAssignment(
             KitchenStation station,
             int requestedQuantity,
-            DateTime? earliestStartTime = null)
+            DateTime? earliestStartTime = null,
+            DateTime? latestEndTime = null)
         {
+            ArgumentNullException.ThrowIfNull(station);
+
+            if (requestedQuantity <= 0)
+            {
+                throw new ArgumentException(
+                    "Kapacitetsbehovet skal være større end 0.");
+            }
+
+            if (station.IntervalMinutes <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Køkkenstationens interval er ugyldigt.");
+            }
+
             var assignment = new Dictionary<DateTime, int>();
 
             int remainingQuantity = requestedQuantity;
 
+            // Find relevante timeslots
             var availableSlots = station.CapacitySlots
                 .Where(slot =>
-                    !earliestStartTime.HasValue ||
-                    slot.StartTime >= earliestStartTime.Value)
-                .OrderBy(slot => slot.StartTime);
+                    (!earliestStartTime.HasValue ||
+                     slot.StartTime >= earliestStartTime.Value)
+                    &&
+                    (!latestEndTime.HasValue ||
+                     slot.StartTime.AddMinutes(station.IntervalMinutes)
+                        <= latestEndTime.Value));
 
-            foreach (var slot in availableSlots)
+            // Onlineordre: fordel baglæns fra afhentningstidspunktet
+            // Fysisk ordre: fordel fremad fra bestillingstidspunktet
+            var orderedSlots = latestEndTime.HasValue
+                ? availableSlots.OrderByDescending(slot => slot.StartTime)
+                : availableSlots.OrderBy(slot => slot.StartTime);
+
+            foreach (var capacitySlot in orderedSlots)
             {
                 if (remainingQuantity <= 0)
+                {
                     break;
+                }
 
                 int quantityToAssign = CalculateQuantityToAssign(
                     station,
-                    slot,
+                    capacitySlot,
                     remainingQuantity);
 
                 if (quantityToAssign <= 0)
+                {
                     continue;
+                }
 
-                assignment[slot.StartTime] = quantityToAssign;
+                assignment.Add(
+                    capacitySlot.StartTime,
+                    quantityToAssign);
+
                 remainingQuantity -= quantityToAssign;
             }
 
             if (remainingQuantity > 0)
             {
                 throw new InvalidOperationException(
-                    "Der er ikke nok ledig kapacitet til ordren.");
+                    "Der er ikke nok ledig køkkenkapacitet.");
+            }
+
+            // Ved onlineordrer skal sidste produktionsinterval
+            // slutte ved det ønskede afhentningstidspunkt
+            if (latestEndTime.HasValue)
+            {
+                DateTime actualEndTime = assignment.Keys.Max()
+                    .AddMinutes(station.IntervalMinutes);
+
+                if (actualEndTime != latestEndTime.Value)
+                {
+                    throw new InvalidOperationException(
+                        "Der er ikke tilstrækkelig kapacitet ved det valgte afhentningstidspunkt.");
+                }
             }
 
             return assignment;
@@ -123,32 +141,57 @@ namespace BusinessLogic.Services
 
         public List<DateTime> CalculateAvailablePickupTimes(
             Order order,
-            List<KitchenStation> stations,
+            KitchenStation station,
             int windowHours = 8,
             int intervalMinutes = 10)
         {
+            if (intervalMinutes <= 0 || windowHours < 0)
+            {
+                throw new ArgumentException(
+                    "Ugyldigt tidsinterval.");
+            }
+
             DateTime earliestReadyTime =
-                CalculateEstimatedReadyTime(order, stations);
+                CalculateEstimatedReadyTime(order, station);
 
-            int remainder = earliestReadyTime.Minute % intervalMinutes;
+            long intervalTicks =
+                TimeSpan.FromMinutes(intervalMinutes).Ticks;
 
-            int minutesToRoundUp =
-                remainder == 0 ? 0 : intervalMinutes - remainder;
+            long remainder =
+                earliestReadyTime.Ticks % intervalTicks;
 
-            DateTime firstPickupTime = earliestReadyTime
-                .AddMinutes(minutesToRoundUp)
-                .AddSeconds(-earliestReadyTime.Second)
-                .AddMilliseconds(-earliestReadyTime.Millisecond);
+            DateTime firstPickupTime = remainder == 0
+                ? earliestReadyTime
+                : earliestReadyTime.AddTicks(
+                    intervalTicks - remainder);
 
             var pickupTimes = new List<DateTime>();
 
-            DateTime endTime = firstPickupTime.AddHours(windowHours);
+            DateTime endTime =
+                firstPickupTime.AddHours(windowHours);
+
+            int totalQuantity = order.OrderLines
+                .Sum(line => line.Quantity);
 
             for (DateTime time = firstPickupTime;
                  time <= endTime;
                  time = time.AddMinutes(intervalMinutes))
             {
-                pickupTimes.Add(time);
+                try
+                {
+                    // Kontroller kapaciteten for hvert afhentningstidspunkt
+                    CalculateSlotAssignment(
+                        station,
+                        totalQuantity,
+                        order.CreatedAt,
+                        time);
+
+                    pickupTimes.Add(time);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Tidspunktet tilbydes ikke, hvis kapaciteten mangler
+                }
             }
 
             return pickupTimes;

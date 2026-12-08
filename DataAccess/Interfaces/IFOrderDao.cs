@@ -6,7 +6,10 @@ namespace DataAccess.Interfaces
 {
     public interface IFOrderDao
     {
-        int CreateOrder(Order order, Customer? customer);
+        int CreateOrder(
+            Order order,
+            Customer? customer,
+            Dictionary<int, int> capacityReservations);
 
         List<FoodItemSalesDto> GetFoodItemSalesByRestaurantId(int restaurantId);
 

@@ -47,17 +47,21 @@ builder.Services.AddScoped<IFCustomerDao>(
     _ => new CustomerDao(connectionString));
 
 // Register OrderDao.
+// Register OrderDao and inject CustomerDao and KitchenStationDao.
 builder.Services.AddScoped<IFOrderDao>(provider =>
     new OrderDao(
         connectionString,
-        provider.GetRequiredService<IFCustomerDao>()));
+        provider.GetRequiredService<IFCustomerDao>(),
+        provider.GetRequiredService<IFKitchenStationDao>()));
 
 // Register OrderService.
 builder.Services.AddScoped<IFOrderService>(provider =>
     new OrderService(
         provider.GetRequiredService<IFOrderDao>(),
         provider.GetRequiredService<IFCustomerDao>(),
-        provider.GetRequiredService<IFRestaurantDao>()));
+        provider.GetRequiredService<IFRestaurantDao>(),
+        provider.GetRequiredService<IFKitchenStationDao>(),
+        provider.GetRequiredService<IFPickupTimeService>()));
 
 // Register FoodCategoryDao.
 builder.Services.AddScoped<IFFoodCategoryDao>(

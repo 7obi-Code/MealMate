@@ -3,6 +3,7 @@ using DataAccess.Interfaces;
 using DataAccess.Model;
 using System.Collections.Generic;
 using System.Linq;
+using System.Data;
 
 namespace DataAccess.DAO
 {
@@ -54,5 +55,39 @@ namespace DataAccess.DAO
 
             return stations;
         }
+
+        public bool ReserveCapacity(
+            int slotId,
+            int quantity,
+            IDbConnection connection,
+            IDbTransaction transaction)
+        {
+            const string sql = """
+                UPDATE mealmate_v1."StationCapacitySlot" AS slot
+
+                SET "ReservedQuantity" = slot."ReservedQuantity" + @Quantity
+
+                FROM mealmate_v1."KitchenStation" AS station
+
+                WHERE slot."KitchenStationId" = station."KitchenStationId"
+                AND slot."SlotId" = @SlotId
+                AND @Quantity > 0
+                AND slot."ReservedQuantity" + @Quantity
+                    <= station."CapacityPerInterval";
+                """;
+
+            int affectedRows = connection.Execute(
+                sql,
+                new
+                {
+                    SlotId = slotId,
+                    Quantity = quantity
+                },
+                transaction);
+
+            return affectedRows == 1;
+        }
     }
+
+
 }

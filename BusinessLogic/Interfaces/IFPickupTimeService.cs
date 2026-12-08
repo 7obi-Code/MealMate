@@ -6,7 +6,7 @@ namespace BusinessLogic.Interfaces
     {
         DateTime CalculateEstimatedReadyTime(
             Order order,
-            List<KitchenStation> stations);
+            KitchenStation station);
 
         int CalculateQuantityToAssign(
             KitchenStation station,
@@ -16,11 +16,12 @@ namespace BusinessLogic.Interfaces
         Dictionary<DateTime, int> CalculateSlotAssignment(
             KitchenStation station,
             int requestedQuantity,
-            DateTime? earliestStartTime = null);
+            DateTime? earliestStartTime = null,
+            DateTime? latestEndTime = null);
 
         List<DateTime> CalculateAvailablePickupTimes(
             Order order,
-            List<KitchenStation> stations,
+            KitchenStation station,
             int windowHours = 8,
             int intervalMinutes = 10);
     }
