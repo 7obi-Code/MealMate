@@ -153,10 +153,11 @@ namespace BusinessLogic.Services
                     "Restauranten findes ikke.");
             }
 
-            if (!restaurant.IsAcceptingOrders)
+            if (order.OrderType == OrderType.Online &&
+                !restaurant.IsAcceptingOrders)
             {
                 throw new ArgumentException(
-                    "Restauranten modtager ikke bestillinger i øjeblikket.");
+                    "Restauranten modtager ikke onlinebestillinger i øjeblikket.");
             }
 
             var availableFoodItems = restaurant.Menus

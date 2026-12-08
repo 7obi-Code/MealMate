@@ -2,8 +2,8 @@
 using DataAccess.Interfaces;
 using DataAccess.Model;
 using System.Collections.Generic;
-using System.Linq;
 using System.Data;
+using System.Linq;
 
 namespace DataAccess.DAO
 {
@@ -14,9 +14,49 @@ namespace DataAccess.DAO
         {
         }
 
-        public List<KitchenStation> GetKitchenStationsByRestaurantId(int restaurantId)
+        // Opret automatisk manglende timeslots
+        private void EnsureCapacitySlotsExist(
+            int restaurantId,
+            IDbConnection connection)
+        {
+            const string sql = """
+                INSERT INTO mealmate_v1."StationCapacitySlot"
+                    ("KitchenStationId", "StartTime", "ReservedQuantity")
+
+                SELECT
+                    station."KitchenStationId",
+                    slot_time,
+                    0
+
+                FROM mealmate_v1."KitchenStation" AS station
+
+                CROSS JOIN LATERAL generate_series(
+                    date_trunc('day', NOW()),
+                    NOW() + INTERVAL '8 hours',
+                    make_interval(mins => station."IntervalMinutes")
+                ) AS slot_time
+
+                WHERE station."RestaurantId" = @RestaurantId
+                AND slot_time >= NOW()
+
+                ON CONFLICT ("KitchenStationId", "StartTime")
+                DO NOTHING;
+                """;
+
+            connection.Execute(
+                sql,
+                new { RestaurantId = restaurantId });
+        }
+
+        // Hent restaurantens køkkenstationer og timeslots
+        public List<KitchenStation> GetKitchenStationsByRestaurantId(
+            int restaurantId)
         {
             using var connection = CreateConnection();
+            connection.Open();
+
+            // Sørg for, at fremtidige timeslots eksisterer
+            EnsureCapacitySlotsExist(restaurantId, connection);
 
             const string stationSql = """
                 SELECT
@@ -35,27 +75,29 @@ namespace DataAccess.DAO
             ).ToList();
 
             const string slotSql = """
-        SELECT
-        "SlotId" AS "SlotId",
-        "KitchenStationId" AS "KitchenStationId",
-        "StartTime" AS "StartTime",
-        "ReservedQuantity" AS "ReservedQuantity"
-    FROM mealmate_v1."StationCapacitySlot"
-    WHERE "KitchenStationId" = @KitchenStationId
-    ORDER BY "StartTime";
-    """;
+                SELECT
+                    "SlotId" AS "SlotId",
+                    "StartTime" AS "StartTime",
+                    "ReservedQuantity" AS "ReservedQuantity"
+                FROM mealmate_v1."StationCapacitySlot"
+                WHERE "KitchenStationId" = @KitchenStationId
+                AND "StartTime" >= NOW()
+                ORDER BY "StartTime";
+                """;
 
             foreach (var station in stations)
             {
-                station.CapacitySlots = connection.Query<StationCapacitySlot>(
-                    slotSql,
-                    new { station.KitchenStationId }
-                ).ToList();
+                station.CapacitySlots =
+                    connection.Query<StationCapacitySlot>(
+                        slotSql,
+                        new { station.KitchenStationId }
+                    ).ToList();
             }
 
             return stations;
         }
 
+        // Reserver køkkenkapacitet med conditional update
         public bool ReserveCapacity(
             int slotId,
             int quantity,
@@ -65,13 +107,18 @@ namespace DataAccess.DAO
             const string sql = """
                 UPDATE mealmate_v1."StationCapacitySlot" AS slot
 
-                SET "ReservedQuantity" = slot."ReservedQuantity" + @Quantity
+                SET "ReservedQuantity" =
+                    slot."ReservedQuantity" + @Quantity
 
                 FROM mealmate_v1."KitchenStation" AS station
 
-                WHERE slot."KitchenStationId" = station."KitchenStationId"
+                WHERE slot."KitchenStationId" =
+                    station."KitchenStationId"
+
                 AND slot."SlotId" = @SlotId
+
                 AND @Quantity > 0
+
                 AND slot."ReservedQuantity" + @Quantity
                     <= station."CapacityPerInterval";
                 """;
@@ -88,6 +135,4 @@ namespace DataAccess.DAO
             return affectedRows == 1;
         }
     }
-
-
 }

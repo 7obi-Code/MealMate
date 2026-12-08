@@ -1,4 +1,6 @@
 using DataAccess.Model;
+using System;
+using System.Collections.Generic;
 
 namespace BusinessLogic.Interfaces
 {
@@ -6,7 +8,7 @@ namespace BusinessLogic.Interfaces
     {
         DateTime CalculateEstimatedReadyTime(
             Order order,
-            KitchenStation station);
+            List<KitchenStation> stations);
 
         int CalculateQuantityToAssign(
             KitchenStation station,
@@ -21,8 +23,6 @@ namespace BusinessLogic.Interfaces
 
         List<DateTime> CalculateAvailablePickupTimes(
             Order order,
-            KitchenStation station,
-            int windowHours = 8,
-            int intervalMinutes = 10);
+            List<KitchenStation> stations);
     }
 }

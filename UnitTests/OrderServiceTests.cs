@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
-
+using System.Data;
 using BusinessLogic.Services;
 using DataAccess.Interfaces;
 using DataAccess.Model;
@@ -16,6 +15,8 @@ namespace UnitTests
         private FakeOrderDao _orderDao = null!;
         private FakeCustomerDao _customerDao = null!;
         private FakeRestaurantDao _restaurantDao = null!;
+        private FakeKitchenStationDao _kitchenStationDao = null!;
+        private PickupTimeService _pickupTimeService = null!;
         private OrderService _service = null!;
 
         [SetUp]
@@ -24,14 +25,20 @@ namespace UnitTests
             _orderDao = new FakeOrderDao();
             _customerDao = new FakeCustomerDao();
             _restaurantDao = new FakeRestaurantDao();
+            _kitchenStationDao = new FakeKitchenStationDao();
+            _pickupTimeService = new PickupTimeService();
+
+            _kitchenStationDao.Stations = CreateKitchenStations();
 
             _service = new OrderService(
                 _orderDao,
                 _customerDao,
-                _restaurantDao);
+                _restaurantDao,
+                _kitchenStationDao,
+                _pickupTimeService);
         }
 
-        // Test 1: Mængden af madvarer KAN ikke være 0.
+        // Test 1: Mængden af madvarer må ikke være 0.
         [Test]
         public void CreateOrder_ShouldRejectInvalidQuantity()
         {
@@ -58,26 +65,58 @@ namespace UnitTests
             Assert.That(_orderDao.CreateOrderCalled, Is.False);
         }
 
-        // Test 2: En order må ikke kunne gå i gennem hvis restauranten har lukket for online bestillinger.
+        // Test 2: Onlineordrer skal afvises, når restauranten
+        // har lukket for onlinebestillinger.
         [Test]
-        public void CreateOrder_ShouldRejectWhenRestaurantIsClosed()
+        public void CreateOrder_ShouldRejectOnlineOrderWhenOnlineSalesAreClosed()
+        {
+            // Arrange
+            _restaurantDao.Restaurant = CreateRestaurant(false);
+
+            var order = CreateValidOrder();
+            order.OrderType = OrderType.Online;
+
+            var customer = new Customer
+            {
+                FirstName = "Test",
+                LastName = "Customer",
+                Email = "test@test.dk",
+                PhoneNumber = "+4523456789"
+            };
+
+            // Act & Assert
+            var exception = Assert.Throws<ArgumentException>(() =>
+                _service.CreateOrder(order, customer));
+
+            Assert.That(exception!.Message,
+                Does.Contain("modtager ikke onlinebestillinger"));
+
+            Assert.That(_orderDao.CreateOrderCalled, Is.False);
+        }
+
+        // Fysiske ordrer skal fortsat kunne gennemføres,
+        // selvom restauranten har lukket for onlinebestillinger.
+        [Test]
+        public void CreateOrder_ShouldAcceptPhysicalOrderWhenOnlineSalesAreClosed()
         {
             // Arrange
             _restaurantDao.Restaurant = CreateRestaurant(false);
 
             var order = CreateValidOrder();
 
-            // Act & Assert
-            var exception = Assert.Throws<ArgumentException>(() =>
-                _service.CreateOrder(order, null));
+            // Act
+            var result = _service.CreateOrder(order, null);
 
-            Assert.That(exception!.Message,
-                Does.Contain("modtager ikke bestillinger"));
+            // Assert
+            Assert.That(result, Is.EqualTo(123));
 
-            Assert.That(_orderDao.CreateOrderCalled, Is.False);
+            Assert.That(_orderDao.CreateOrderCalled, Is.True);
+
+            Assert.That(order.OrderStatus,
+                Is.EqualTo(OrderStatus.Confirmed));
         }
 
-        // Test 3: En order må ikke kunne indholde ugyldige madvarer via FoodItemId.
+        // Test 4: En ordre må ikke indeholde ugyldige madvarer.
         [Test]
         public void CreateOrder_ShouldRejectUnavailableFoodItem()
         {
@@ -97,7 +136,8 @@ namespace UnitTests
             Assert.That(_orderDao.CreateOrderCalled, Is.False);
         }
 
-        // Test 4: Order totalen skal udregnes korrekt udfra menuens nuværende pris.
+        // Test 5: Ordrens total skal beregnes korrekt
+        // ud fra madvarernes aktuelle priser.
         [Test]
         public void CreateOrder_ShouldCalculateCorrectOrderTotal()
         {
@@ -133,7 +173,74 @@ namespace UnitTests
             Assert.That(_orderDao.CreateOrderCalled, Is.True);
         }
 
-        //Opretter en valid fysisk order til tests.
+        // Test 6: Ordren skal sende den korrekte
+        // kapacitetsfordeling videre til OrderDao.
+        [Test]
+        public void CreateOrder_ShouldCalculateCorrectCapacityReservations()
+        {
+            // Arrange
+            _restaurantDao.Restaurant = CreateRestaurant(true);
+
+            var order = CreateValidOrder();
+
+            order.OrderLines.Add(new OrderLine
+            {
+                FoodItemId = 2,
+                Quantity = 3,
+                UnitPrice = 50
+            });
+
+            // Act
+            _service.CreateOrder(order, null);
+
+            // Assert
+            Assert.That(_orderDao.CreateOrderCalled, Is.True);
+
+            Assert.That(
+                _orderDao.CapacityReservations.Count,
+                Is.EqualTo(1));
+
+            Assert.That(
+                _orderDao.CapacityReservations[1],
+                Is.EqualTo(5));
+
+            Assert.That(
+                order.EstimatedReadyTime,
+                Is.EqualTo(
+                    _kitchenStationDao.Stations[0]
+                        .CapacitySlots[0]
+                        .StartTime.AddMinutes(10)));
+        }
+
+        // Test 7: Ordren skal afvises, hvis der ikke
+        // er tilstrækkelig køkkenkapacitet.
+        [Test]
+        public void CreateOrder_ShouldRejectInsufficientKitchenCapacity()
+        {
+            // Arrange
+            _restaurantDao.Restaurant = CreateRestaurant(true);
+
+            var order = CreateValidOrder();
+
+            // Køkkenstationen har en kapacitet på 10.
+            // Alle timeslots er allerede fuldt reserveret.
+            foreach (var station in _kitchenStationDao.Stations)
+            {
+                foreach (var slot in station.CapacitySlots)
+                {
+                    slot.ReservedQuantity =
+                        station.CapacityPerInterval;
+                }
+            }
+
+            // Act & Assert
+            Assert.Throws<InvalidOperationException>(() =>
+                _service.CreateOrder(order, null));
+
+            Assert.That(_orderDao.CreateOrderCalled, Is.False);
+        }
+
+        // Opretter en gyldig fysisk ordre til tests.
         private static Order CreateValidOrder()
         {
             return new Order
@@ -152,7 +259,49 @@ namespace UnitTests
             };
         }
 
-        //Opretter en restaurant med 2 madvarer til tests.
+        // Opretter køkkenstation og timeslots til tests.
+        private static List<KitchenStation> CreateKitchenStations()
+        {
+            DateTime startTime = DateTime.UtcNow.AddMinutes(10);
+
+            return new List<KitchenStation>
+            {
+                new KitchenStation
+                {
+                    KitchenStationId = 1,
+                    RestaurantId = 1,
+                    Name = "Test Kitchen Station",
+                    CapacityPerInterval = 10,
+                    IntervalMinutes = 10,
+
+                    CapacitySlots = new List<StationCapacitySlot>
+                    {
+                        new StationCapacitySlot
+                        {
+                            SlotId = 1,
+                            StartTime = startTime,
+                            ReservedQuantity = 0
+                        },
+
+                        new StationCapacitySlot
+                        {
+                            SlotId = 2,
+                            StartTime = startTime.AddMinutes(10),
+                            ReservedQuantity = 0
+                        },
+
+                        new StationCapacitySlot
+                        {
+                            SlotId = 3,
+                            StartTime = startTime.AddMinutes(20),
+                            ReservedQuantity = 0
+                        }
+                    }
+                }
+            };
+        }
+
+        // Opretter en restaurant med to madvarer til tests.
         private static Restaurant CreateRestaurant(bool acceptingOrders)
         {
             return new Restaurant
@@ -181,12 +330,16 @@ namespace UnitTests
                                         FoodItemId = 1,
                                         Name = "Burger",
                                         IsAvailable = true,
+                                        KitchenStationId = 1,
+                                        PreparationMinutes = 10,
+
                                         Prices = new List<Price>
                                         {
                                             new Price
                                             {
                                                 Amount = 100,
-                                                ValidFrom = DateTime.UtcNow.AddDays(-1)
+                                                ValidFrom =
+                                                    DateTime.UtcNow.AddDays(-1)
                                             }
                                         }
                                     },
@@ -196,12 +349,16 @@ namespace UnitTests
                                         FoodItemId = 2,
                                         Name = "Fries",
                                         IsAvailable = true,
+                                        KitchenStationId = 1,
+                                        PreparationMinutes = 10,
+
                                         Prices = new List<Price>
                                         {
                                             new Price
                                             {
                                                 Amount = 50,
-                                                ValidFrom = DateTime.UtcNow.AddDays(-1)
+                                                ValidFrom =
+                                                    DateTime.UtcNow.AddDays(-1)
                                             }
                                         }
                                     }
@@ -215,13 +372,27 @@ namespace UnitTests
     }
 
     // Fake DAO implementations.
+
     public class FakeOrderDao : IFOrderDao
     {
         public bool CreateOrderCalled { get; private set; }
 
-        public int CreateOrder(Order order, Customer? customer)
+        public Dictionary<int, int> CapacityReservations
+        {
+            get;
+            private set;
+        } = new();
+
+        public int CreateOrder(
+            Order order,
+            Customer? customer,
+            Dictionary<int, int> capacityReservations)
         {
             CreateOrderCalled = true;
+
+            CapacityReservations =
+                new Dictionary<int, int>(capacityReservations);
+
             return 123;
         }
 
@@ -242,8 +413,8 @@ namespace UnitTests
     {
         public int CreateCustomer(
             Customer customer,
-            System.Data.IDbConnection connection,
-            System.Data.IDbTransaction transaction)
+            IDbConnection connection,
+            IDbTransaction transaction)
         {
             return 1;
         }
@@ -273,10 +444,31 @@ namespace UnitTests
             return new List<Restaurant>();
         }
 
-        public bool UpdateOnlineSales(int restaurantId, bool isAcceptingOrders)
+        public bool UpdateOnlineSales(
+            int restaurantId,
+            bool isAcceptingOrders)
+        {
+            return true;
+        }
+    }
+
+    public class FakeKitchenStationDao : IFKitchenStationDao
+    {
+        public List<KitchenStation> Stations { get; set; } = new();
+
+        public List<KitchenStation> GetKitchenStationsByRestaurantId(
+            int restaurantId)
+        {
+            return Stations;
+        }
+
+        public bool ReserveCapacity(
+            int slotId,
+            int quantity,
+            IDbConnection connection,
+            IDbTransaction transaction)
         {
             return true;
         }
     }
 }
-
