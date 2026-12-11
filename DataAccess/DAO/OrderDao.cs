@@ -21,9 +21,9 @@ namespace DataAccess.DAO
         private readonly IFKitchenStationDao _kitchenStationDao = kitchenStationDao;
 
         public int CreateOrder(
-    Order order,
-    Customer? customer,
-    Dictionary<int, int> capacityReservations)
+            Order order,
+            Customer? customer,
+            Dictionary<int, int> capacityReservations)
         {
             ArgumentNullException.ThrowIfNull(capacityReservations);
 
