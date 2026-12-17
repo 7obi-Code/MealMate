@@ -28,17 +28,17 @@ string ApiUrl(string setting, string endpoint)
     var baseUrl = builder.Configuration["ApiSettings:BaseUrl"];
     if (string.IsNullOrWhiteSpace(baseUrl))
     {
-        var internalHostPort = builder.Configuration["API_INTERNAL_HOSTPORT"];
-        if (!string.IsNullOrWhiteSpace(internalHostPort))
+        var publicApiUrl = builder.Configuration["API_PUBLIC_URL"];
+        if (!string.IsNullOrWhiteSpace(publicApiUrl))
         {
-            baseUrl = $"http://{internalHostPort}/api/v1/";
+            baseUrl = $"{publicApiUrl.TrimEnd('/')}/api/v1/";
         }
     }
 
     if (string.IsNullOrWhiteSpace(baseUrl))
     {
         throw new InvalidOperationException(
-            "API base URL mangler. Sæt ApiSettings:BaseUrl eller API_INTERNAL_HOSTPORT.");
+            "API base URL mangler. Sæt ApiSettings:BaseUrl eller API_PUBLIC_URL.");
     }
 
     return new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), endpoint).ToString();

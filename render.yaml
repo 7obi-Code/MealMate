@@ -46,11 +46,11 @@ services:
         value: Production
       - key: DemoMode
         value: "true"
-      - key: API_INTERNAL_HOSTPORT
+      - key: API_PUBLIC_URL
         fromService:
           name: mealmate-api
           type: web
-          property: hostport
+          envVarKey: RENDER_EXTERNAL_URL
       - key: ManagerApiKey
         fromService:
           name: mealmate-api
