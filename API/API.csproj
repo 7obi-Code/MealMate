@@ -18,4 +18,15 @@
     <ProjectReference Include="..\DataAccess\DataAccess.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\DataAccess\SqlScripts\CreateTables.txt"
+             Link="SqlScripts\CreateTables.txt"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\DataAccess\SqlScripts\TestData.txt"
+             Link="SqlScripts\TestData.txt"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

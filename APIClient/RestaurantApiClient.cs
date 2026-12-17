@@ -8,9 +8,15 @@ using Contracts.Responses;
 
 namespace APIClient
 {
-    public class RestaurantApiClient(string restUrl)
+    public class RestaurantApiClient(string restUrl, string? managerApiKey = null)
     {
         private readonly RestClient _client = new RestClient(restUrl);
+
+        private void AddManagerApiKey(RestRequest request)
+        {
+            if (!string.IsNullOrWhiteSpace(managerApiKey))
+                request.AddHeader("X-Manager-Api-Key", managerApiKey);
+        }
 
         public List<Restaurant> GetAllRestaurants()
         {
@@ -45,6 +51,8 @@ namespace APIClient
                 $"{restaurantId}/OnlineSales",
                 Method.Put
             );
+
+            AddManagerApiKey(request);
 
             request.AddParameter(
                 "application/json",

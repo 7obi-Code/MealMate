@@ -6,13 +6,20 @@ using RestSharp;
 
 namespace APIClient;
 
-public class FoodCategoryApiClient(string categoryUrl)
+public class FoodCategoryApiClient(string categoryUrl, string? managerApiKey = null)
 {
     private readonly RestClient _client = new(categoryUrl);
+
+    private void AddManagerApiKey(RestRequest request)
+    {
+        if (!string.IsNullOrWhiteSpace(managerApiKey))
+            request.AddHeader("X-Manager-Api-Key", managerApiKey);
+    }
 
     public bool CreateCategory(CreateFoodCategoryRequest request)
     {
         var restRequest = new RestRequest("", Method.Post);
+        AddManagerApiKey(restRequest);
         restRequest.AddJsonBody(request);
 
         var response = _client.Execute<int>(restRequest);
@@ -27,6 +34,7 @@ public class FoodCategoryApiClient(string categoryUrl)
             $"{categoryId}",
             Method.Put
         );
+        AddManagerApiKey(apiRequest);
 
         apiRequest.AddJsonBody(request);
 
@@ -41,6 +49,7 @@ public class FoodCategoryApiClient(string categoryUrl)
             $"{categoryId}",
             Method.Delete
         );
+        AddManagerApiKey(request);
 
         var response = _client.Execute(request);
 

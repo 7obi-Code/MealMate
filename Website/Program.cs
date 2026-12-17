@@ -15,44 +15,50 @@ builder.Services.AddScoped<IFPickupTimeService, PickupTimeService>();
 OpenIDConnectUtils oidcConfig = new();
 oidcConfig.ConfigureBuild(builder);
 
-// Register RestaurantApiClient.
+var managerApiKey = builder.Configuration["ManagerApiKey"];
+
+string ApiUrl(string setting, string endpoint)
+{
+    var configuredUrl = builder.Configuration[$"ApiSettings:{setting}Url"];
+    if (!string.IsNullOrWhiteSpace(configuredUrl))
+    {
+        return configuredUrl;
+    }
+
+    var baseUrl = builder.Configuration["ApiSettings:BaseUrl"];
+    if (string.IsNullOrWhiteSpace(baseUrl))
+    {
+        var internalHostPort = builder.Configuration["API_INTERNAL_HOSTPORT"];
+        if (!string.IsNullOrWhiteSpace(internalHostPort))
+        {
+            baseUrl = $"http://{internalHostPort}/api/v1/";
+        }
+    }
+
+    if (string.IsNullOrWhiteSpace(baseUrl))
+    {
+        throw new InvalidOperationException(
+            "API base URL mangler. Sæt ApiSettings:BaseUrl eller API_INTERNAL_HOSTPORT.");
+    }
+
+    return new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), endpoint).ToString();
+}
+
 builder.Services.AddScoped<RestaurantApiClient>(_ =>
-    new RestaurantApiClient(
-        builder.Configuration["ApiSettings:RestaurantUrl"]
-        ?? throw new InvalidOperationException(
-            "RestaurantUrl mangler i appsettings.json")));
-
-// Register CustomerApiClient.
+    new RestaurantApiClient(ApiUrl("Restaurant", "Restaurants/"), managerApiKey));
 builder.Services.AddScoped<CustomerApiClient>(_ =>
-    new CustomerApiClient(
-        builder.Configuration["ApiSettings:CustomerUrl"]
-        ?? throw new InvalidOperationException(
-            "CustomerUrl mangler i appsettings.json")));
-
-// Register FoodItemApiClient.
+    new CustomerApiClient(ApiUrl("Customer", "Customers/")));
 builder.Services.AddScoped<FoodItemApiClient>(_ =>
-    new FoodItemApiClient(
-        builder.Configuration["ApiSettings:FoodItemUrl"]
-        ?? throw new InvalidOperationException(
-            "FoodItemUrl mangler i appsettings.json")));
-
-// Register FoodCategoryApiClient.
+    new FoodItemApiClient(ApiUrl("FoodItem", "FoodItems/"), managerApiKey));
 builder.Services.AddScoped<FoodCategoryApiClient>(_ =>
-    new FoodCategoryApiClient(
-        builder.Configuration["ApiSettings:FoodCategoryUrl"]
-        ?? throw new InvalidOperationException(
-            "FoodCategoryUrl mangler i appsettings.json")));
-
-// Register OrderApiClient.
+    new FoodCategoryApiClient(ApiUrl("FoodCategory", "FoodCategories/"), managerApiKey));
 builder.Services.AddScoped<OrderApiClient>(_ =>
-    new OrderApiClient(
-        builder.Configuration["ApiSettings:OrderUrl"]
-        ?? throw new InvalidOperationException(
-            "OrderUrl mangler i appsettings.json")));
+    new OrderApiClient(ApiUrl("Order", "Orders/"), managerApiKey));
 
 var app = builder.Build();
 
 // Configure for OpenID
 oidcConfig.ConfigureApp(app);
+app.MapGet("/healthz", () => Results.Ok("healthy")).AllowAnonymous();
 
 app.Run();

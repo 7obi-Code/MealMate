@@ -15,8 +15,8 @@ namespace DataAccess.DAO
         {
             var builder = new NpgsqlConnectionStringBuilder(ConnectionString)
             {
-                Timeout = 1,
-                CommandTimeout = 1
+                Timeout = 15,
+                CommandTimeout = 30
             };
 
             return new NpgsqlConnection(builder.ConnectionString);

@@ -10,9 +10,15 @@ using System.Text.Json;
 
 namespace APIClient
 {
-    public class OrderApiClient(string restUrl)
+    public class OrderApiClient(string restUrl, string? managerApiKey = null)
     {
         private readonly RestClient _client = new(restUrl);
+
+        private void AddManagerApiKey(RestRequest request)
+        {
+            if (!string.IsNullOrWhiteSpace(managerApiKey))
+                request.AddHeader("X-Manager-Api-Key", managerApiKey);
+        }
 
         public CreateOrderResponse CreateOrder(
             CreateOrderRequest order)
@@ -61,6 +67,7 @@ namespace APIClient
             var request = new RestRequest(
                 $"{restaurantId}/FoodItemSales",
                 Method.Get);
+            AddManagerApiKey(request);
 
             var response = _client.Execute<List<FoodItemSalesDto>>(request);
 
@@ -75,6 +82,7 @@ namespace APIClient
             var request = new RestRequest(
                 $"{restaurantId}/Active",
                 Method.Get);
+            AddManagerApiKey(request);
 
             var response = _client.Execute<List<ActiveOrderDto>>(request);
 
