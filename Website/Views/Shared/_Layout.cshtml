@@ -38,11 +38,17 @@
 </div>
 
 <footer class="site-footer">
-    <a asp-controller="Manager"
-       asp-action="Login"
-       class="manager-button">
-        Manager
-    </a>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a asp-controller="Manager" asp-action="Index" class="manager-button">Manager</a>
+        <form asp-controller="Manager" asp-action="Logout" method="post" class="d-inline">
+            <button type="submit" class="manager-button">Sign out</button>
+        </form>
+    }
+    else
+    {
+        <a asp-controller="Manager" asp-action="Login" class="manager-button">Manager</a>
+    }
 </footer>
 
 

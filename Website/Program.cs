@@ -1,19 +1,34 @@
 
 using APIClient;
-using LobbyLink.Website.OpenIDConnect;
+using LobbyLink.Website.Authentication;
 using BusinessLogic.Interfaces;
 using BusinessLogic.Services;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("manager-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddScoped<IFPickupTimeService, PickupTimeService>();
 
-// Configure for OpenID
-OpenIDConnectUtils oidcConfig = new();
-oidcConfig.ConfigureBuild(builder);
+ManagerAuthUtils managerAuth = new();
+managerAuth.ConfigureBuild(builder);
 
 var managerApiKey = builder.Configuration["ManagerApiKey"];
 
@@ -57,8 +72,7 @@ builder.Services.AddScoped<OrderApiClient>(_ =>
 
 var app = builder.Build();
 
-// Configure for OpenID
-oidcConfig.ConfigureApp(app);
+managerAuth.ConfigureApp(app);
 app.MapGet("/healthz", () => Results.Ok("healthy")).AllowAnonymous();
 
 app.Run();

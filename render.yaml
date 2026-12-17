@@ -56,5 +56,5 @@ services:
           name: mealmate-api
           type: web
           envVarKey: ManagerApiKey
-      - key: OpenIDSecret
+      - key: ManagerPassword
         sync: false

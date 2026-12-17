@@ -2,9 +2,13 @@
 using DataAccess.Model;
 using DataAccess.DTOs;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Website.Controllers;
 
@@ -16,25 +20,73 @@ public class ManagerController : Controller
     private readonly RestaurantApiClient _restaurantApiClient;
     private readonly FoodItemApiClient _foodItemApiClient;
     private readonly FoodCategoryApiClient _foodCategoryApiClient;
+    private readonly IConfiguration _configuration;
 
-    public ManagerController (RestaurantApiClient restaurantApiClient, FoodItemApiClient foodItemApiClient, FoodCategoryApiClient foodCategoryApiClient, OrderApiClient orderApiClient)
+    public ManagerController (RestaurantApiClient restaurantApiClient, FoodItemApiClient foodItemApiClient, FoodCategoryApiClient foodCategoryApiClient, OrderApiClient orderApiClient, IConfiguration configuration)
     {
         _restaurantApiClient = restaurantApiClient;
         _foodItemApiClient = foodItemApiClient;
         _foodCategoryApiClient = foodCategoryApiClient;
         _orderApiClient = orderApiClient;
+        _configuration = configuration;
     }
 
     [AllowAnonymous]
     [HttpGet("Login")]
     public IActionResult Login()
     {
-        return Challenge(
-            new AuthenticationProperties
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectToAction(nameof(SelectRestaurant));
+        }
+
+        return View();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("Login")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("manager-login")]
+    public async Task<IActionResult> Login(string? password)
+    {
+        var configuredPassword = _configuration["ManagerPassword"];
+        if (string.IsNullOrEmpty(configuredPassword))
+        {
+            ModelState.AddModelError(string.Empty,
+                "Manager sign-in is not configured. Set ManagerPassword in the service environment.");
+            return View();
+        }
+
+        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredPassword));
+        var submittedHash = SHA256.HashData(Encoding.UTF8.GetBytes(password ?? string.Empty));
+        if (!CryptographicOperations.FixedTimeEquals(expectedHash, submittedHash))
+        {
+            ModelState.AddModelError(string.Empty, "The manager password was not correct.");
+            return View();
+        }
+
+        var identity = new ClaimsIdentity(
+            new[]
             {
-                RedirectUri = "/Manager/SelectRestaurant"
+                new Claim(ClaimTypes.Name, "MealMate Manager"),
+                new Claim(ClaimTypes.Role, "Manager")
             },
-            OpenIdConnectDefaults.AuthenticationScheme);
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
+
+        return RedirectToAction(nameof(SelectRestaurant));
+    }
+
+    [HttpPost("Logout")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        HttpContext.Session.Clear();
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpGet("SelectRestaurant")]
