@@ -1,0 +1,60 @@
+databases:
+  - name: mealmate-db
+    databaseName: mealmate
+    user: mealmate_user
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: 17
+
+services:
+  - type: web
+    name: mealmate-api
+    runtime: docker
+    branch: deployment
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./API/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mealmate-db
+          property: connectionString
+      - key: InitializeDatabaseOnStartup
+        value: "true"
+      - key: SeedDemoData
+        value: "true"
+      - key: ManagerApiKey
+        generateValue: true
+
+  - type: web
+    name: mealmate-website
+    runtime: docker
+    branch: deployment
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Website/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: DemoMode
+        value: "true"
+      - key: API_INTERNAL_HOSTPORT
+        fromService:
+          name: mealmate-api
+          type: web
+          property: hostport
+      - key: ManagerApiKey
+        fromService:
+          name: mealmate-api
+          type: web
+          envVarKey: ManagerApiKey
+      - key: OpenIDSecret
+        sync: false

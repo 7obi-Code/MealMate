@@ -3,11 +3,13 @@ name: MealMate CI
 on:
   push:
     branches:
+      - deployment
       - developer
       - feature
 
   pull_request:
     branches:
+      - deployment
       - developer
 
 jobs:
